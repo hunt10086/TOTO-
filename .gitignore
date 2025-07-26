@@ -72,6 +72,9 @@ application-my-test.properties
 mybatis-generator-config.xml
 ChannelBizRankClient.java
 ChannelBizBrandWallClient.java
+mvnw
+mvnw.cmd
+.gitattributes
 /*/rebel.xml
 
 # yml
