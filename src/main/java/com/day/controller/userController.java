@@ -7,11 +7,12 @@ import com.day.common.BaseResponse;
 import com.day.common.ResultUtils;
 import com.day.constant.UserConstant;
 import com.day.domain.User;
-import com.day.domain.vo.UserRegisterVO;
+import com.day.domain.request.user.SearchText;
+import com.day.domain.request.user.UserLoginRequest;
+import com.day.domain.request.user.UserRegisterRequest;
 import com.day.domain.vo.UserVo;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
-import com.day.exception.ThrowUtils;
 import com.day.service.UserService;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,8 +34,10 @@ public class userController {
     @Resource
     private UserService userService;
 
-    @GetMapping("/login")
-    public BaseResponse<UserVo> userLogin(String account, String password, HttpServletRequest request) {
+    @PostMapping("/login")
+    public BaseResponse<UserVo> userLogin(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request) {
+        String account = userLoginRequest.getUserAccount();
+        String password = userLoginRequest.getUserPassword();
         if(StringUtils.isEmpty(account)||StringUtils.isEmpty(password)) {
             throw new BusinessException(ErrorCode.NOT_FOUND_ERROR,"请求为空");
         }
@@ -47,12 +50,12 @@ public class userController {
     }
 
     @PostMapping("/register")
-    public BaseResponse<Boolean> userRegister(@RequestBody UserRegisterVO userRegisterVO) {
-        if(userRegisterVO==null) {
+    public BaseResponse<Boolean> userRegister(@RequestBody UserRegisterRequest userRegisterRequest) {
+        if(userRegisterRequest ==null) {
             return ResultUtils.error(ErrorCode.OPERATION_ERROR,"参数不完整");
         }
         long l = userService.userRegister
-                (userRegisterVO.getUserAccount(), userRegisterVO.getUserPassword(), userRegisterVO.getCheckPassword());
+                (userRegisterRequest.getUserAccount(), userRegisterRequest.getUserPassword(), userRegisterRequest.getCheckPassword());
         if(l==0) {
             return ResultUtils.success(true);
         }else{
@@ -61,13 +64,13 @@ public class userController {
     }
 
     @PostMapping("/update")
-    public BaseResponse<UserVo> userUpdate(@RequestBody User user) {
-        if(user==null) {
+    public BaseResponse<UserVo> userUpdate(@RequestBody UserVo userVo) {
+        if(userVo==null) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR,"修改参数为空");
         }
+        User user = new User();
+        BeanUtils.copyProperties(userVo, user);
         boolean b = userService.userUpdate(user);
-        UserVo userVo = new UserVo();
-        BeanUtils.copyProperties(user,userVo);
         if(b) {
             return ResultUtils.success(userVo);
         }else{
@@ -104,13 +107,13 @@ public class userController {
     }
 
     @AuthCheck(mustRole = ADMIN_ROLE)
-    @GetMapping("/search")
-    public BaseResponse<List<UserVo>> search(HttpServletRequest request,@RequestParam(required = false) String userName,@RequestParam(required = false) Long userId) {
+    @PostMapping("/search")
+    public BaseResponse<List<UserVo>> search(HttpServletRequest request,@RequestBody SearchText searchText) {
         User loginUser =(User) request.getSession().getAttribute(USER_LOGIN_STATE);
         if(loginUser==null||loginUser.getId()==null){
             throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR,"未登录");
         }
-        List<UserVo> list=userService.searchUsers(userName,userId);
+        List<UserVo> list=userService.searchUsers(searchText);
         return ResultUtils.success(list);
     }
 
@@ -131,19 +134,17 @@ public class userController {
 
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @GetMapping("getUserList")
-    public BaseResponse<List<UserVo>> getUserList(HttpServletRequest request,int count,int pageSize) {
-        if(count<=0||pageSize<=0) {
+    public BaseResponse<List<UserVo>> getUserList(HttpServletRequest request,int current,int pageSize) {
+        if(current<=0||pageSize<=0) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         User loginUser =(User) request.getSession().getAttribute(USER_LOGIN_STATE);
         if(loginUser==null||loginUser.getId()==null){
             throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR,"未登录");
         }
-        List<UserVo> list = userService.getUserList(request,count,pageSize);
+        List<UserVo> list = userService.getUserList(request,current,pageSize);
         return ResultUtils.success(list);
     }
-
-
 
 
 }

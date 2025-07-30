@@ -1,13 +1,12 @@
 package com.day;
 
 import com.day.domain.User;
-import com.day.domain.vo.UserVo;
 import com.day.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import java.util.List;
+
 
 /**
  * @Author daylight
@@ -21,7 +20,7 @@ public class sqlTest {
 
     @Test
     public void sqlTest(){
-        for(int i=2;i<21;i++){
+        for(int i=1;i<21;i++){
             User user=new User();
             user.setUserAccount("user"+i);
             user.setUserPassword("12345678");

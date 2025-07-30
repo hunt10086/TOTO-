@@ -1,4 +1,4 @@
-package com.day.domain.vo;
+package com.day.domain.request.user;
 
 import lombok.Data;
 
@@ -7,7 +7,7 @@ import lombok.Data;
  * @Date 2025/7/26 11:49
  */
 @Data
-public class UserRegisterVO {
+public class UserRegisterRequest {
     /**
      * 账号
      */

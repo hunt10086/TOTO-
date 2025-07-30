@@ -18,12 +18,12 @@ import lombok.Data;
 public class User  implements Serializable {
 
 
-    private static final long serialVersionUID = 31524543346536L;
+    private static final long serialVersionUID = 3152453346536L;
 
     /**
      * id
      */
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
 
     /**

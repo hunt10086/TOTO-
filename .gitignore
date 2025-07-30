@@ -75,6 +75,7 @@ ChannelBizBrandWallClient.java
 mvnw
 mvnw.cmd
 .gitattributes
+application-local.yml
 /*/rebel.xml
 
 # yml

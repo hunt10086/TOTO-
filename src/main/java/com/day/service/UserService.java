@@ -2,6 +2,7 @@ package com.day.service;
 
 import com.day.domain.User;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.day.domain.request.user.SearchText;
 import com.day.domain.vo.UserVo;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -24,10 +25,9 @@ public interface UserService extends IService<User> {
 
     Boolean userLogout(HttpServletRequest request);
 
-
     UserVo transform(User user);
 
     List<UserVo> getUserList(HttpServletRequest request,int count,int pageSize);
 
-    List<UserVo> searchUsers(String userName, Long id);
+    List<UserVo> searchUsers(SearchText searchText);
 }

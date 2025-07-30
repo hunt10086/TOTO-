@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.day.domain.User;
+import com.day.domain.request.user.SearchText;
 import com.day.domain.vo.UserVo;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
@@ -179,17 +180,23 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     @Override
-    public List<UserVo> searchUsers(String userName, Long id){
+    public List<UserVo> searchUsers(SearchText searchText){
+        String  userAccount=searchText.getUserAccount();
+        String  userName=searchText.getUserName();
+        int count=searchText.getCurrent();
+        int pageSize=searchText.getPageSize();
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
+        if(StringUtils.isNotBlank(searchText.getUserAccount())){
+            queryWrapper.eq("user_account",userAccount);
+        }
         if(StringUtils.isNotBlank(userName)){
             queryWrapper.like("user_name",userName);
         }
-        if(id!=null&&id>0){
-            queryWrapper.eq("id",id);
-        }
-        List<UserVo> list=new ArrayList<>();
-        userMapper.selectList(queryWrapper).stream().map(this::transform).forEach(list::add);
-        return list;
+        Page<User> page=new Page<>(count,pageSize);
+        List<User> users = userMapper.selectList(page,queryWrapper);
+        List<UserVo> userVoList=new ArrayList<>();
+        users.stream().map(this::transform).forEach(userVoList::add);
+        return userVoList;
     }
 
 }
