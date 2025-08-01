@@ -25,6 +25,7 @@ import java.util.List;
  * @Author daylight
  * @Date 2025/7/28 15:47
  */
+@Deprecated
 @Service
 @Slf4j
 public class FileManager {

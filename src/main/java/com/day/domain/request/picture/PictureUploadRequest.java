@@ -1,6 +1,7 @@
 package com.day.domain.request.picture;
 
 import lombok.Data;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.Serializable;
 

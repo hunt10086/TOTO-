@@ -1,14 +1,13 @@
 package com.day.controller;
 
+import com.day.Enum.PictureReviewStatusEnum;
 import com.day.annotion.AuthCheck;
 import com.day.common.BaseResponse;
 import com.day.common.ResultUtils;
 import com.day.constant.UserConstant;
 import com.day.domain.Picture;
 import com.day.domain.User;
-import com.day.domain.request.picture.PictureEditRequest;
-import com.day.domain.request.picture.PictureQueryRequest;
-import com.day.domain.request.picture.PictureUpdateRequest;
+import com.day.domain.request.picture.*;
 import com.day.domain.vo.PictureTagCategory;
 import com.day.domain.vo.PictureVo;
 import com.day.exception.ErrorCode;
@@ -44,14 +43,25 @@ public class pictureController {
      * 上传图片（可重新上传）
      */
     @PostMapping("/upload")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<PictureVo> uploadPicture(
             @RequestPart("file") MultipartFile multipartFile,
             Long id,
             HttpServletRequest request) {
         User loginUser = userService.getCurrentUser(request);
-        System.out.println(id);
         PictureVo pictureVO = pictureService.uploadPicture(multipartFile, id, loginUser);
+        return ResultUtils.success(pictureVO);
+    }
+
+    /**
+     * 上传图片（可重新上传）
+     */
+    @PostMapping("/upload/url")
+    public BaseResponse<PictureVo> uploadPictureByUrl(
+            String url,
+            Long id,
+            HttpServletRequest request) {
+        User loginUser = userService.getCurrentUser(request);
+        PictureVo pictureVO = pictureService.uploadPicture(url, id, loginUser);
         return ResultUtils.success(pictureVO);
     }
 
@@ -60,37 +70,36 @@ public class pictureController {
      */
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @GetMapping("/delete")
-    public BaseResponse<Boolean> deletePicture(HttpServletRequest request,Long picId) {
+    public BaseResponse<Boolean> deletePicture(HttpServletRequest request, Long picId) {
         User loginUser = userService.getCurrentUser(request);
-        boolean res=pictureService.DeletePic(loginUser,picId);
-        if(res){
+        boolean res = pictureService.DeletePic(loginUser, picId);
+        if (res) {
             return ResultUtils.success(true);
-        }else{
-            return ResultUtils.error(ErrorCode.OPERATION_ERROR,"删除失败");
+        } else {
+            return ResultUtils.error(ErrorCode.OPERATION_ERROR, "删除失败");
         }
     }
 
     /**
-     * 管理员根据id搜索图片
+     * 管理员搜索图片
      */
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @PostMapping("/search")
-    public BaseResponse<List<Picture>> searchPicture(@RequestBody PictureQueryRequest pictureQueryRequest, HttpServletRequest request){
+    public BaseResponse<List<Picture>> searchPicture(@RequestBody PictureQueryRequest pictureQueryRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         User loginUser = userService.getCurrentUser(request);
-        return ResultUtils.success(pictureService.getPicList(pictureQueryRequest,loginUser));
+        return ResultUtils.success(pictureService.getPicList(pictureQueryRequest, loginUser));
     }
 
     /**
-     * 普通用户根据id搜索封装图片
+     * 普通用户搜索封装图片
      */
     @PostMapping("search/vo")
-    public BaseResponse<List<PictureVo>> searchPictureVo(@RequestBody PictureQueryRequest pictureQueryRequest, HttpServletRequest request){
-        ThrowUtils.throwIf(pictureQueryRequest == null, ErrorCode.OPERATION_ERROR,"请求参数为空");
+    public BaseResponse<List<PictureVo>> searchPictureVo(@RequestBody PictureQueryRequest pictureQueryRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
-
         User loginUser = userService.getCurrentUser(request);
-        return ResultUtils.success(pictureService.getPictureVoList(pictureQueryRequest,loginUser));
+        pictureQueryRequest.setReviewStatus(PictureReviewStatusEnum.PASS.getValue());
+        return ResultUtils.success(pictureService.getPictureVoList(pictureQueryRequest, loginUser));
     }
 
     /**
@@ -98,22 +107,22 @@ public class pictureController {
      */
     @PostMapping("/update")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
-    public BaseResponse<Boolean> updatePicture(@RequestBody PictureUpdateRequest pictureUpdateRequest,HttpServletRequest request){
-        ThrowUtils.throwIf(pictureUpdateRequest == null, ErrorCode.OPERATION_ERROR,"请求参数为空");
+    public BaseResponse<Boolean> updatePicture(@RequestBody PictureUpdateRequest pictureUpdateRequest, HttpServletRequest request) {
+        ThrowUtils.throwIf(pictureUpdateRequest == null, ErrorCode.OPERATION_ERROR, "请求参数为空");
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         User loginUser = userService.getCurrentUser(request);
-        return ResultUtils.success(pictureService.UpdatePicture(pictureUpdateRequest,loginUser));
+        return ResultUtils.success(pictureService.UpdatePicture(pictureUpdateRequest, loginUser));
     }
 
     /**
      * 用户编辑图片
      */
     @PostMapping("/edit")
-    public BaseResponse<Boolean> editPicture(@RequestBody PictureEditRequest pictureEditRequest, HttpServletRequest request){
-        ThrowUtils.throwIf(pictureEditRequest == null, ErrorCode.OPERATION_ERROR,"请求参数为空");
+    public BaseResponse<Boolean> editPicture(@RequestBody PictureEditRequest pictureEditRequest, HttpServletRequest request) {
+        ThrowUtils.throwIf(pictureEditRequest == null, ErrorCode.OPERATION_ERROR, "请求参数为空");
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         User loginUser = userService.getCurrentUser(request);
-        return ResultUtils.success(pictureService.editPicture(pictureEditRequest,loginUser));
+        return ResultUtils.success(pictureService.editPicture(pictureEditRequest, loginUser));
     }
 
     /**
@@ -121,12 +130,12 @@ public class pictureController {
      */
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @GetMapping("/get")
-    public BaseResponse<Picture> getPicture(Long id,HttpServletRequest request){
+    public BaseResponse<Picture> getPicture(Long id, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         Picture picture = pictureService.getPicture(id);
-        if(picture==null){
-            return ResultUtils.error(ErrorCode.NOT_FOUND_ERROR,null);
-        }else{
+        if (picture == null) {
+            return ResultUtils.error(ErrorCode.NOT_FOUND_ERROR, null);
+        } else {
             return ResultUtils.success(picture);
         }
     }
@@ -135,29 +144,51 @@ public class pictureController {
      * 普通用户根据id获取图片
      */
     @GetMapping("/get/vo")
-    public BaseResponse<PictureVo> getPictureVo(Long id,HttpServletRequest request){
+    public BaseResponse<PictureVo> getPictureVo(Long id, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         PictureVo pictureVo = pictureService.getPicVo(id);
-        if(pictureVo==null){
-            return ResultUtils.error(ErrorCode.NOT_FOUND_ERROR,null);
-        }else{
+        if (pictureVo == null) {
+            return ResultUtils.error(ErrorCode.NOT_FOUND_ERROR, null);
+        } else {
             return ResultUtils.success(pictureVo);
         }
     }
 
 
     /**
-     *  图片 标签，分类
+     * 图片 标签，分类
      */
     @GetMapping("/tag_category")
     public BaseResponse<PictureTagCategory> listPictureTagCategory() {
         PictureTagCategory pictureTagCategory = new PictureTagCategory();
-        List<String> tagList = Arrays.asList("热门", "搞笑", "生活", "高清", "艺术", "校园", "背景", "简历", "创意");
-        List<String> categoryList = Arrays.asList("模板", "电商", "表情包", "素材", "海报");
+        List<String> tagList = Arrays.asList("热门", "搞笑", "生活", "高清", "艺术", "校园", "背景", "简历", "创意", "二次元");
+        List<String> categoryList = Arrays.asList("模板", "电商", "表情包", "素材", "海报", "壁纸");
         pictureTagCategory.setTagList(tagList);
         pictureTagCategory.setCategoryList(categoryList);
         return ResultUtils.success(pictureTagCategory);
     }
 
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @PostMapping("/review")
+    public BaseResponse<Boolean> reviewPicture(@RequestBody PictureReviewRequest pictureReviewRequest, HttpServletRequest request) {
+        ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
+        ThrowUtils.throwIf(pictureReviewRequest == null, ErrorCode.NOT_LOGIN_ERROR);
+        User loginUser = userService.getCurrentUser(request);
+        boolean res = pictureService.doPictureReview(pictureReviewRequest, loginUser);
+        return ResultUtils.success(res);
+    }
+
+
+    @PostMapping("/upload/batch")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<Integer> uploadPictureByBatch(
+            @RequestBody PictureUploadByBatchRequest pictureUploadByBatchRequest,
+            HttpServletRequest request
+    ) {
+        ThrowUtils.throwIf(pictureUploadByBatchRequest == null, ErrorCode.PARAMS_ERROR);
+        User loginUser = userService.getCurrentUser(request);
+        int uploadCount = pictureService.uploadPictureByBatch(pictureUploadByBatchRequest, loginUser);
+        return ResultUtils.success(uploadCount);
+    }
 
 }

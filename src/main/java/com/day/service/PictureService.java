@@ -4,9 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.day.domain.Picture;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.day.domain.User;
-import com.day.domain.request.picture.PictureEditRequest;
-import com.day.domain.request.picture.PictureQueryRequest;
-import com.day.domain.request.picture.PictureUpdateRequest;
+import com.day.domain.request.picture.*;
 import com.day.domain.vo.PictureVo;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -23,15 +21,22 @@ public interface PictureService extends IService<Picture> {
     /**
      * 上传图片
      *
-     * @param multipartFile
+     * @param inputSource
      * @param id
      * @param loginUser
      * @return
      */
-    PictureVo uploadPicture(MultipartFile multipartFile,
-                            Long id,
-                            User loginUser);
 
+    PictureVo uploadPicture(Object inputSource, Long id, User loginUser);
+
+    PictureVo uploadPicture(Object inputSource, String namePre, User loginUser);
+
+    /**
+     * 删除用户
+     * @param user
+     * @param picId
+     * @return
+     */
     boolean DeletePic(User user, Long picId);
 
     boolean UpdatePicture(PictureUpdateRequest pictureUpdateRequest, User user);
@@ -39,6 +44,8 @@ public interface PictureService extends IService<Picture> {
     QueryWrapper<Picture> getQueryWrapper(PictureQueryRequest pictureQueryRequest);
 
     PictureVo getPictureVO(Picture picture);
+
+    void fillReviewParams(Picture picture, User loginUser);
 
     PictureVo getPicVo(Long id);
 
@@ -51,4 +58,25 @@ public interface PictureService extends IService<Picture> {
     List<Picture> getPicList(PictureQueryRequest pictureQueryRequest, User user);
 
     List<PictureVo> getPictureVoList(PictureQueryRequest pictureQueryRequest, User user);
+    /**
+     * 图片审核
+     *
+     * @param pictureReviewRequest
+     * @param loginUser
+     */
+    boolean doPictureReview(PictureReviewRequest pictureReviewRequest, User loginUser);
+
+    /**
+     * 批量抓取和创建图片
+     *
+     * @param pictureUploadByBatchRequest
+     * @param loginUser
+     * @return 成功创建的图片数
+     */
+    Integer uploadPictureByBatch(
+            PictureUploadByBatchRequest pictureUploadByBatchRequest,
+            User loginUser
+    );
+
+
 }
