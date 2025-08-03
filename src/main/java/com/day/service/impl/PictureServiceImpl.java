@@ -3,7 +3,9 @@ package com.day.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.core.util.ZipUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
@@ -19,6 +21,7 @@ import com.day.domain.vo.UserVo;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
 import com.day.exception.ThrowUtils;
+import com.day.manager.CosManager;
 import com.day.manager.upload.PictureUploadTemplate;
 import com.day.mapper.PictureMapper;
 import com.day.service.PictureService;
@@ -30,14 +33,17 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.springframework.beans.BeanUtils;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-import java.util.Objects;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
 
+import static com.day.constant.RedisConstant.REDIS_PICTURE;
+import static com.day.constant.RedisConstant.REDIS_PICTURE_LIST;
 import static com.day.constant.UserConstant.ADMIN_ROLE;
 
 /**
@@ -63,6 +69,12 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     @Resource
     private FilePictureUpload filePictureUpload;
 
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
+    @Resource
+    private CosManager cosManager;
+
     @Override
     public PictureVo uploadPicture(Object inputSource, Long id, User loginUser) {
         ThrowUtils.throwIf(inputSource == null, ErrorCode.OPERATION_ERROR, "图片为空");
@@ -86,6 +98,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         //创建图片
         Picture picture = new Picture();
         picture.setUrl(uploadPictureResult.getUrl());
+        picture.setThumbnailUrl(uploadPictureResult.getThumbnailUrl());
         picture.setName(uploadPictureResult.getPicName());
         picture.setPicSize(uploadPictureResult.getPicSize());
         picture.setPicHeight(uploadPictureResult.getPicHeight());
@@ -98,6 +111,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         if (id != null) {
             picture.setId(id);
             picture.setEditTime(new Date());
+            this.clearPictureFile(picture);
         }
         boolean res = this.saveOrUpdate(picture);
         ThrowUtils.throwIf(!res, ErrorCode.OPERATION_ERROR, "图片上传失败");
@@ -138,7 +152,6 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return PictureVo.toPictureVo(picture);
     }
 
-
     @Override
     public boolean DeletePic(User user, Long picId) {
         ThrowUtils.throwIf(user == null, ErrorCode.NOT_LOGIN_ERROR, "未登录");
@@ -154,6 +167,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             return false;
         }
         int i = pictureMapper.deleteById(picId);
+        if(i>0){
+            this.clearPictureFile(picture);
+        }
         return i > 0;
     }
 
@@ -227,14 +243,24 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
         int pageSize = pictureQueryRequest.getPageSize();
         int count = pictureQueryRequest.getCurrent();
+        if(pageSize >=100) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
         if (count < 1 || pageSize < 1) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        String json=JSONUtil.toJsonStr(pictureQueryRequest);
+        String redisKey= REDIS_PICTURE+REDIS_PICTURE_LIST+compress(json);
+        if(stringRedisTemplate.opsForValue().get(redisKey) != null) {
+            return JSONUtil.toList(stringRedisTemplate.opsForValue().get(redisKey), PictureVo.class);
         }
         QueryWrapper<Picture> queryWrapper = this.getQueryWrapper(pictureQueryRequest);
         Page<Picture> page = new Page<>(count, pageSize);
         List<PictureVo> picVoList = new ArrayList<>();
         List<Picture> picList = pictureMapper.selectList(page, queryWrapper);
         picList.stream().map(this::getPictureVO).forEach(picVoList::add);
+        int cacheExpireTime = 300+RandomUtil.randomInt(0,300);
+        stringRedisTemplate.opsForValue().set(redisKey,JSONUtil.toJsonStr(picVoList),cacheExpireTime, TimeUnit.SECONDS);
         return picVoList;
     }
 
@@ -264,7 +290,6 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         int i = pictureMapper.updateById(newPicture);
         return i > 0;
     }
-
 
     @Override
     public void fillReviewParams(Picture picture, User loginUser) {
@@ -357,7 +382,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             }
         }
         // 排序
-        queryWrapper.orderByAsc("create_time");
+        queryWrapper.orderByDesc("create_time");
         return queryWrapper;
     }
 
@@ -423,6 +448,52 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             }
         }
         return uploadCount;
+    }
+
+    @Async
+    @Override
+    public void clearPictureFile(Picture oldPicture) {
+        // 判断该图片是否被多条记录使用
+        String pictureUrl = oldPicture.getUrl();
+        long count = this.lambdaQuery()
+                .eq(Picture::getUrl, pictureUrl)
+                .count();
+        // 有不止一条记录用到了该图片，不清理
+        if (count > 1) {
+            return;
+        }
+        // FIXME 注意，这里的 url 包含了域名，实际上只要传 key 值（存储路径）就够了
+        cosManager.deleteObject(oldPicture.getUrl());
+        // 清理缩略图
+        String thumbnailUrl = oldPicture.getThumbnailUrl();
+        if (StrUtil.isNotBlank(thumbnailUrl)) {
+            cosManager.deleteObject(thumbnailUrl);
+        }
+    }
+
+    /**
+     * 对字符串进行压缩
+     * @param str
+     * @return
+     */
+    private String compress(String str) {
+        // 使用Hutool压缩
+            try {
+                byte[] compressed = ZipUtil.gzip(str, String.valueOf(StandardCharsets.UTF_8));
+                return Base64.getEncoder().encodeToString(compressed);
+            } catch (Exception e) {
+                throw new RuntimeException("Hutool压缩失败", e);
+            }
+    }
+
+    // 使用Hutool解压缩
+    private String decompress(String compressedStr) {
+        try {
+            byte[] compressed = Base64.getDecoder().decode(compressedStr);
+            return ZipUtil.unGzip(compressed, String.valueOf(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            throw new RuntimeException("Hutool解压缩失败", e);
+        }
     }
 
 }

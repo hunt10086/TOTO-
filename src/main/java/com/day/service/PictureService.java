@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.day.domain.User;
 import com.day.domain.request.picture.*;
 import com.day.domain.vo.PictureVo;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -79,4 +80,6 @@ public interface PictureService extends IService<Picture> {
     );
 
 
+    @Async
+    void clearPictureFile(Picture oldPicture);
 }

@@ -87,6 +87,11 @@ public class PictureVo implements Serializable {
      */
     private Date editTime;
 
+    /**
+     * 缩略图片 url
+     */
+    private String thumbnailUrl;
+
 
     /**
      * 用户信息
