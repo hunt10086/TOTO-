@@ -27,14 +27,14 @@ import java.util.regex.Pattern;
 import static com.day.constant.UserConstant.USER_LOGIN_STATE;
 
 /**
-* @author 666
-* @description 针对表【user(用户)】的数据库操作Service实现
-* @createDate 2025-07-26 11:26:22
-*/
+ * @author 666
+ * @description 针对表【user(用户)】的数据库操作Service实现
+ * @createDate 2025-07-26 11:26:22
+ */
 @Slf4j
 @Service
 public class UserServiceImpl extends ServiceImpl<UserMapper, User>
-    implements UserService {
+        implements UserService {
 
 
     @Resource
@@ -42,32 +42,45 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
 
     private static final String SALT = "Dying";
 
-    @Override
-    public User getCurrentUser(HttpServletRequest request){
-        User loginUser=(User) request.getSession().getAttribute(USER_LOGIN_STATE);
-        if(loginUser==null||loginUser.getId()==null){
-            throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR,"未登录");
+    /**
+     * 获取当前登录用户信息
+     *
+     * @param request HTTP请求对象
+     * @return 当前登录用户信息
+     */
+    public User getCurrentUser(HttpServletRequest request) {
+        User loginUser = (User) request.getSession().getAttribute(USER_LOGIN_STATE);
+        if (loginUser == null || loginUser.getId() == null) {
+            throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR, "未登录");
         }
-        Long userId=loginUser.getId();
+        Long userId = loginUser.getId();
         return userMapper.selectById(userId);
     }
 
+    /**
+     * 用户注册
+     *
+     * @param userAccount   用户账号
+     * @param password      密码
+     * @param checkPassword 确认密码
+     * @return 注册结果（0表示成功）
+     */
     @Override
     public long userRegister(String userAccount, String password, String checkPassword) {
         //账号密码不能为空
         if (StringUtils.isBlank(userAccount) || StringUtils.isBlank(password)) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"账号密码为空");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号密码为空");
         }
         if (StringUtils.isBlank(checkPassword)) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"第二次输入密码为空");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "第二次输入密码为空");
         }
         //账号大于四位
         if (userAccount.length() < 4) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"账号长度小于4");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号长度小于4");
         }
         //密码不小于八位
         if (password.length() < 8) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"密码不小于八位");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "密码不小于八位");
         }
         //账号不能重复
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
@@ -75,20 +88,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         boolean flag = userMapper.selectCount(queryWrapper) == 0;
 
         if (!flag) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"账号不能重复");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号不能重复");
         }
         //不允许出现特殊字符
         String regEx = "\\pP|\\pS|\\s+";
         String str = Pattern.compile(regEx).matcher(userAccount).replaceAll("").trim();
         if (!userAccount.equals(str)) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"不允许出现特殊字符");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "不允许出现特殊字符");
         }
 
-        if(!checkPassword.equals(password)){
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"两次密码不相同");
+        if (!checkPassword.equals(password)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "两次密码不相同");
         }
 
-        String  newpassword = MD5Utils.string2MD5(SALT + password + SALT);
+        String newpassword = MD5Utils.string2MD5(SALT + password + SALT);
         User user = new User();
         user.setUserAccount(userAccount);
         user.setUserPassword(newpassword);
@@ -102,55 +115,76 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         return 0;
     }
 
+    /**
+     * 用户登录
+     *
+     * @param userAccount 用户账号
+     * @param password    密码
+     * @param request     HTTP请求对象
+     * @return 用户视图对象（脱敏后的用户信息）
+     */
     @Override
     public UserVo userLogin(String userAccount, String password, HttpServletRequest request) {
         //账号密码不能为空
         if (StringUtils.isBlank(userAccount) || StringUtils.isBlank(password)) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"账号密码为空");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号密码为空");
         }
         //账号大于四位z
         if (userAccount.length() < 4) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"账号大于四位");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号大于四位");
         }
         //密码不小于八位
         if (password.length() < 8) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"密码小于八位");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "密码小于八位");
         }
         //不允许出现特殊字符
         String regEx = "\\pP|\\pS|\\s+";
         String str = Pattern.compile(regEx).matcher(userAccount).replaceAll("").trim();
         if (!userAccount.equals(str)) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"不允许出现特殊字符");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "不允许出现特殊字符");
         }
         //检验用户是否存在
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("user_account", userAccount).eq("user_password",MD5Utils.string2MD5(SALT+password+SALT));
+        queryWrapper.eq("user_account", userAccount).eq("user_password", MD5Utils.string2MD5(SALT + password + SALT));
         User user = userMapper.selectOne(queryWrapper);
-        if(user==null){
+        if (user == null) {
             log.info("用户或密码错误");
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"用户或密码错误");
-        };
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户或密码错误");
+        }
+        ;
         //用户脱敏
         UserVo userVo = new UserVo();
-        BeanUtils.copyProperties(user,userVo);
+        BeanUtils.copyProperties(user, userVo);
         // 记录用户登录态
-        request.getSession().setAttribute(USER_LOGIN_STATE,user);
+        request.getSession().setAttribute(USER_LOGIN_STATE, user);
 
         return userVo;
     }
 
+    /**
+     * 更新用户信息
+     *
+     * @param user 用户对象
+     * @return 更新是否成功
+     */
     @Override
     public boolean userUpdate(User user) {
-        if(user==null) {
+        if (user == null) {
             return false;
         }
         userMapper.updateById(user);
         return true;
     }
 
+    /**
+     * 用户登出
+     *
+     * @param request HTTP请求对象
+     * @return 登出是否成功
+     */
     @Override
     public Boolean userLogout(HttpServletRequest request) {
-        if(request == null){
+        if (request == null) {
             return false;
         }
         // 移除登录态
@@ -158,43 +192,63 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         return true;
     }
 
+    /**
+     * 将用户对象转换为用户视图对象（脱敏）
+     *
+     * @param user 用户对象
+     * @return 用户视图对象
+     */
     @Override
-    public UserVo transform(User user){
-        UserVo userVo=new UserVo();
-        BeanUtils.copyProperties(user,userVo);
+    public UserVo transform(User user) {
+        UserVo userVo = new UserVo();
+        BeanUtils.copyProperties(user, userVo);
         return userVo;
     }
 
+    /**
+     * 获取用户列表（仅管理员可访问）
+     *
+     * @param request  HTTP请求对象
+     * @param count    当前页码
+     * @param pageSize 每页大小
+     * @return 用户视图对象列表
+     */
     @Override
-    public List<UserVo> getUserList(HttpServletRequest request,int count,int pageSize){
-        User user=getCurrentUser(request);
-        if(!user.getUserRole().equals("admin")){
+    public List<UserVo> getUserList(HttpServletRequest request, int count, int pageSize) {
+        User user = getCurrentUser(request);
+        if (!user.getUserRole().equals("admin")) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        Page<User> page=new Page<>(count,pageSize);
-        List<User> users = userMapper.selectList(page,queryWrapper);
-        List<UserVo> userVoList=new ArrayList<>();
+        Page<User> page = new Page<>(count, pageSize);
+        List<User> users = userMapper.selectList(page, queryWrapper);
+        List<UserVo> userVoList = new ArrayList<>();
         users.stream().map(this::transform).forEach(userVoList::add);
         return userVoList;
     }
 
+    /**
+     * 搜索用户
+     *
+     * @param searchText 搜索条件（包含用户账号、用户名等）
+     * @return 匹配的用户视图对象列表
+     */
     @Override
-    public List<UserVo> searchUsers(SearchText searchText){
-        String  userAccount=searchText.getUserAccount();
-        String  userName=searchText.getUserName();
-        int count=searchText.getCurrent();
-        int pageSize=searchText.getPageSize();
+    public List<UserVo> searchUsers(SearchText searchText) {
+        String userAccount = searchText.getUserAccount();
+        String userName = searchText.getUserName();
+        int count = searchText.getCurrent();
+        int pageSize = searchText.getPageSize();
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        if(StringUtils.isNotBlank(searchText.getUserAccount())){
-            queryWrapper.eq("user_account",userAccount);
+        if (StringUtils.isNotBlank(searchText.getUserAccount())) {
+            queryWrapper.eq("user_account", userAccount);
         }
-        if(StringUtils.isNotBlank(userName)){
-            queryWrapper.like("user_name",userName);
+        if (StringUtils.isNotBlank(userName)) {
+            queryWrapper.like("user_name", userName);
         }
-        Page<User> page=new Page<>(count,pageSize);
-        List<User> users = userMapper.selectList(page,queryWrapper);
-        List<UserVo> userVoList=new ArrayList<>();
+        Page<User> page = new Page<>(count, pageSize);
+        List<User> users = userMapper.selectList(page, queryWrapper);
+        List<UserVo> userVoList = new ArrayList<>();
         users.stream().map(this::transform).forEach(userVoList::add);
         return userVoList;
     }

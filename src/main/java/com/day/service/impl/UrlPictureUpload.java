@@ -10,26 +10,48 @@ import org.springframework.stereotype.Service;
 
 import java.io.File;
 
+/**
+ * URL图片上传实现类
+ * 支持从URL地址下载并上传图片
+ */
 @Service
 public class UrlPictureUpload extends PictureUploadTemplate {
-    @Override  
-    protected void validPicture(Object inputSource) {  
-        String fileUrl = (String) inputSource;  
+    /**
+     * 校验URL图片参数
+     *
+     * @param inputSource 图片输入源（URL字符串）
+     */
+    @Override
+    protected void validPicture(Object inputSource) {
+        String fileUrl = (String) inputSource;
         ThrowUtils.throwIf(StringUtils.isBlank(fileUrl), ErrorCode.PARAMS_ERROR, "文件地址不能为空");
         // ... 跟之前的校验逻辑保持一致  
-    }  
-  
-    @Override  
-    protected String getOriginFilename(Object inputSource) {  
-        String fileUrl = (String) inputSource;  
+    }
+
+    /**
+     * 从URL中提取原始文件名
+     *
+     * @param inputSource 图片输入源（URL字符串）
+     * @return 原始文件名
+     */
+    @Override
+    protected String getOriginFilename(Object inputSource) {
+        String fileUrl = (String) inputSource;
         // 从 URL 中提取文件名  
         return FileUtil.mainName(fileUrl);
-    }  
-  
-    @Override  
+    }
+
+    /**
+     * 处理URL图片文件（下载到本地）
+     *
+     * @param inputSource 图片输入源（URL字符串）
+     * @param file        目标文件
+     * @throws Exception 下载异常
+     */
+    @Override
     protected void processFile(Object inputSource, File file) throws Exception {
-        String fileUrl = (String) inputSource;  
+        String fileUrl = (String) inputSource;
         // 下载文件到临时目录  
         HttpUtil.downloadFile(fileUrl, file);
-    }  
+    }
 }

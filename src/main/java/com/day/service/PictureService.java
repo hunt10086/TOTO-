@@ -28,37 +28,118 @@ public interface PictureService extends IService<Picture> {
      * @return
      */
 
+    /**
+     * 上传或更新图片
+     *
+     * @param inputSource 图片输入源（文件或URL）
+     * @param id          图片ID（为空表示新增，非空表示更新）
+     * @param loginUser   当前登录用户
+     * @return 图片视图对象
+     */
     PictureVo uploadPicture(Object inputSource, Long id, User loginUser);
 
+    /**
+     * 上传新图片
+     *
+     * @param inputSource 图片输入源（文件或URL）
+     * @param namePre     图片名称前缀
+     * @param loginUser   当前登录用户
+     * @return 图片视图对象
+     */
     PictureVo uploadPicture(Object inputSource, String namePre, User loginUser);
 
     /**
-     * 删除用户
-     * @param user
-     * @param picId
-     * @return
+     * 删除图片
+     *
+     * @param user  当前用户
+     * @param picId 图片ID
+     * @return 删除是否成功
      */
     boolean DeletePic(User user, Long picId);
 
+    /**
+     * 更新图片基本信息
+     *
+     * @param pictureUpdateRequest 图片更新请求
+     * @param user                 当前用户
+     * @return 更新是否成功
+     */
     boolean UpdatePicture(PictureUpdateRequest pictureUpdateRequest, User user);
 
+    /**
+     * 构建图片查询条件
+     *
+     * @param pictureQueryRequest 图片查询请求
+     * @return 查询条件包装器
+     */
     QueryWrapper<Picture> getQueryWrapper(PictureQueryRequest pictureQueryRequest);
 
+    /**
+     * 将图片对象转换为图片视图对象
+     *
+     * @param picture 图片对象
+     * @return 图片视图对象
+     */
     PictureVo getPictureVO(Picture picture);
 
+    /**
+     * 填充图片审核参数
+     *
+     * @param picture   图片对象
+     * @param loginUser 当前登录用户
+     */
     void fillReviewParams(Picture picture, User loginUser);
 
+    /**
+     * 根据ID获取图片视图对象
+     *
+     * @param id 图片ID
+     * @return 图片视图对象
+     */
     PictureVo getPicVo(Long id);
 
+    /**
+     * 校验图片参数
+     *
+     * @param picture 图片对象
+     */
     void validPicture(Picture picture);
 
+    /**
+     * 编辑图片信息
+     *
+     * @param pictureEditRequest 图片编辑请求
+     * @param user               当前用户
+     * @return 编辑是否成功
+     */
     boolean editPicture(PictureEditRequest pictureEditRequest, User user);
 
+    /**
+     * 根据ID获取图片对象
+     *
+     * @param id 图片ID
+     * @return 图片对象
+     */
     Picture getPicture(Long id);
 
+    /**
+     * 获取图片列表（管理员权限）
+     *
+     * @param pictureQueryRequest 图片查询请求
+     * @param user                当前用户
+     * @return 图片对象列表
+     */
     List<Picture> getPicList(PictureQueryRequest pictureQueryRequest, User user);
 
+    /**
+     * 获取图片视图对象列表
+     *
+     * @param pictureQueryRequest 图片查询请求
+     * @param user                当前用户
+     * @return 图片视图对象列表
+     */
     List<PictureVo> getPictureVoList(PictureQueryRequest pictureQueryRequest, User user);
+
     /**
      * 图片审核
      *
@@ -80,6 +161,11 @@ public interface PictureService extends IService<Picture> {
     );
 
 
+    /**
+     * 异步清理图片文件（包括原图和缩略图）
+     *
+     * @param oldPicture 旧图片对象
+     */
     @Async
     void clearPictureFile(Picture oldPicture);
 }

@@ -1,13 +1,13 @@
 package com.day.utlis;
 
 import java.security.MessageDigest;
- 
+
 import lombok.extern.slf4j.Slf4j;
- 
+
 @Slf4j
 public class MD5Utils {
- 
- 
+
+
     /***
      * MD5加码 生成32位md5码
      */
@@ -22,7 +22,7 @@ public class MD5Utils {
         }
         char[] charArray = inStr.toCharArray();
         byte[] byteArray = new byte[charArray.length];
-	 
+
         for (int i = 0; i < charArray.length; i++)
             byteArray[i] = (byte) charArray[i];
         byte[] md5Bytes = md5.digest(byteArray);
@@ -34,44 +34,45 @@ public class MD5Utils {
             hexValue.append(Integer.toHexString(val));
         }
         return hexValue.toString();
- 
+
     }
- 
+
     /**
      * 加密解密算法 执行一次加密，两次解密
      */
     public static String convertMD5(String inStr) {
- 
+
         char[] a = inStr.toCharArray();
         for (int i = 0; i < a.length; i++) {
             a[i] = (char) (a[i] ^ 't');
         }
         String s = new String(a);
         return s;
- 
+
     }
-    
+
     /**
      * 判断输入的密码和数据库中保存的MD5密码是否一致
+     *
      * @param inputPassword 输入的密码
-     * @param md5DB 数据库保存的密码
+     * @param md5DB         数据库保存的密码
      * @return
      */
-    public static boolean passwordIsTrue(String inputPassword,String md5DB) {
-    	
-    	String md5 = string2MD5(inputPassword);
-    	return md5DB.equals(md5);
+    public static boolean passwordIsTrue(String inputPassword, String md5DB) {
+
+        String md5 = string2MD5(inputPassword);
+        return md5DB.equals(md5);
     }
-    
- 
+
+
     // 测试主函数
     public static void main(String args[]) {
         String s = new String("123456");
         log.info("原始：" + s);
         log.info("MD5后：" + string2MD5(s));
         String s2 = "123456";
-        log.info("密码是否一致：" + passwordIsTrue("123456","e10adc3949ba59abbe56e057f20f883e"));
- 
+        log.info("密码是否一致：" + passwordIsTrue("123456", "e10adc3949ba59abbe56e057f20f883e"));
+
     }
- 
+
 }

@@ -75,6 +75,14 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     @Resource
     private CosManager cosManager;
 
+    /**
+     * 上传或更新图片
+     *
+     * @param inputSource 图片输入源（文件或URL）
+     * @param id          图片ID（为空表示新增，非空表示更新）
+     * @param loginUser   当前登录用户
+     * @return 图片视图对象
+     */
     @Override
     public PictureVo uploadPicture(Object inputSource, Long id, User loginUser) {
         ThrowUtils.throwIf(inputSource == null, ErrorCode.OPERATION_ERROR, "图片为空");
@@ -118,6 +126,14 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return PictureVo.toPictureVo(picture);
     }
 
+    /**
+     * 上传新图片
+     *
+     * @param inputSource 图片输入源（文件或URL）
+     * @param namePre     图片名称前缀
+     * @param loginUser   当前登录用户
+     * @return 图片视图对象
+     */
     @Override
     public PictureVo uploadPicture(Object inputSource, String namePre, User loginUser) {
         ThrowUtils.throwIf(inputSource == null, ErrorCode.OPERATION_ERROR, "图片为空");
@@ -152,6 +168,13 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return PictureVo.toPictureVo(picture);
     }
 
+    /**
+     * 删除图片
+     *
+     * @param user  当前用户
+     * @param picId 图片ID
+     * @return 删除是否成功
+     */
     @Override
     public boolean DeletePic(User user, Long picId) {
         ThrowUtils.throwIf(user == null, ErrorCode.NOT_LOGIN_ERROR, "未登录");
@@ -167,12 +190,19 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             return false;
         }
         int i = pictureMapper.deleteById(picId);
-        if(i>0){
+        if (i > 0) {
             this.clearPictureFile(picture);
         }
         return i > 0;
     }
 
+    /**
+     * 更新图片基本信息
+     *
+     * @param pictureUpdateRequest 图片更新请求
+     * @param user                 当前用户
+     * @return 更新是否成功
+     */
     @Override
     public boolean UpdatePicture(PictureUpdateRequest pictureUpdateRequest, User user) {
         ThrowUtils.throwIf(pictureUpdateRequest == null, ErrorCode.NOT_FOUND_ERROR);
@@ -189,6 +219,13 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return i > 0;
     }
 
+    /**
+     * 编辑图片信息
+     *
+     * @param pictureEditRequest 图片编辑请求
+     * @param user               当前用户
+     * @return 编辑是否成功
+     */
     @Override
     public boolean editPicture(PictureEditRequest pictureEditRequest, User user) {
         ThrowUtils.throwIf(pictureEditRequest == null, ErrorCode.NOT_FOUND_ERROR);
@@ -210,6 +247,12 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return i > 0;
     }
 
+    /**
+     * 根据ID获取图片对象
+     *
+     * @param id 图片ID
+     * @return 图片对象
+     */
     @Override
     public Picture getPicture(Long id) {
         if (id == null || id < 0) {
@@ -218,6 +261,13 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return pictureMapper.selectById(id);
     }
 
+    /**
+     * 获取图片列表（管理员权限）
+     *
+     * @param pictureQueryRequest 图片查询请求
+     * @param user                当前用户
+     * @return 图片对象列表
+     */
     @Override
     public List<Picture> getPicList(PictureQueryRequest pictureQueryRequest, User user) {
         ThrowUtils.throwIf(pictureQueryRequest == null, ErrorCode.NOT_FOUND_ERROR);
@@ -236,6 +286,13 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return pictureMapper.selectList(page, queryWrapper);
     }
 
+    /**
+     * 获取图片视图对象列表（带Redis缓存）
+     *
+     * @param pictureQueryRequest 图片查询请求
+     * @param user                当前用户
+     * @return 图片视图对象列表
+     */
     @Override
     public List<PictureVo> getPictureVoList(PictureQueryRequest pictureQueryRequest, User user) {
         ThrowUtils.throwIf(pictureQueryRequest == null, ErrorCode.NOT_FOUND_ERROR);
@@ -243,15 +300,15 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
         int pageSize = pictureQueryRequest.getPageSize();
         int count = pictureQueryRequest.getCurrent();
-        if(pageSize >=100) {
+        if (pageSize >= 100) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         if (count < 1 || pageSize < 1) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
-        String json=JSONUtil.toJsonStr(pictureQueryRequest);
-        String redisKey= REDIS_PICTURE+REDIS_PICTURE_LIST+compress(json);
-        if(stringRedisTemplate.opsForValue().get(redisKey) != null) {
+        String json = JSONUtil.toJsonStr(pictureQueryRequest);
+        String redisKey = REDIS_PICTURE + REDIS_PICTURE_LIST + compress(json);
+        if (stringRedisTemplate.opsForValue().get(redisKey) != null) {
             return JSONUtil.toList(stringRedisTemplate.opsForValue().get(redisKey), PictureVo.class);
         }
         QueryWrapper<Picture> queryWrapper = this.getQueryWrapper(pictureQueryRequest);
@@ -259,11 +316,18 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         List<PictureVo> picVoList = new ArrayList<>();
         List<Picture> picList = pictureMapper.selectList(page, queryWrapper);
         picList.stream().map(this::getPictureVO).forEach(picVoList::add);
-        int cacheExpireTime = 300+RandomUtil.randomInt(0,300);
-        stringRedisTemplate.opsForValue().set(redisKey,JSONUtil.toJsonStr(picVoList),cacheExpireTime, TimeUnit.SECONDS);
+        int cacheExpireTime = 300 + RandomUtil.randomInt(0, 300);
+        stringRedisTemplate.opsForValue().set(redisKey, JSONUtil.toJsonStr(picVoList), cacheExpireTime, TimeUnit.SECONDS);
         return picVoList;
     }
 
+    /**
+     * 执行图片审核操作
+     *
+     * @param pictureReviewRequest 图片审核请求
+     * @param loginUser            当前登录用户
+     * @return 审核是否成功
+     */
     @Override
     public boolean doPictureReview(PictureReviewRequest pictureReviewRequest, User loginUser) {
         Long id = loginUser.getId();
@@ -291,6 +355,12 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return i > 0;
     }
 
+    /**
+     * 填充图片审核参数
+     *
+     * @param picture   图片对象
+     * @param loginUser 当前登录用户
+     */
     @Override
     public void fillReviewParams(Picture picture, User loginUser) {
         if (Objects.equals(loginUser.getUserRole(), ADMIN_ROLE)) {
@@ -305,6 +375,12 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
     }
 
+    /**
+     * 根据ID获取图片视图对象
+     *
+     * @param id 图片ID
+     * @return 图片视图对象
+     */
     @Override
     public PictureVo getPicVo(Long id) {
         ThrowUtils.throwIf(id == null, ErrorCode.NOT_FOUND_ERROR);
@@ -314,6 +390,11 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return getPictureVO(picture);
     }
 
+    /**
+     * 校验图片参数
+     *
+     * @param picture 图片对象
+     */
     @Override
     public void validPicture(Picture picture) {
         ThrowUtils.throwIf(picture == null, ErrorCode.NOT_FOUND_ERROR);
@@ -332,6 +413,12 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
     }
 
+    /**
+     * 构建图片查询条件
+     *
+     * @param pictureQueryRequest 图片查询请求
+     * @return 查询条件包装器
+     */
     @Override
     public QueryWrapper<Picture> getQueryWrapper(PictureQueryRequest pictureQueryRequest) {
         QueryWrapper<Picture> queryWrapper = new QueryWrapper<>();
@@ -386,6 +473,12 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return queryWrapper;
     }
 
+    /**
+     * 将图片对象转换为图片视图对象
+     *
+     * @param picture 图片对象
+     * @return 图片视图对象
+     */
     @Override
     public PictureVo getPictureVO(Picture picture) {
         // 对象转封装类
@@ -401,6 +494,13 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return pictureVO;
     }
 
+    /**
+     * 批量上传图片（从必应搜索结果中抓取）
+     *
+     * @param pictureUploadByBatchRequest 批量上传请求
+     * @param loginUser                   当前登录用户
+     * @return 成功上传的图片数量
+     */
     @Override
     public Integer uploadPictureByBatch(PictureUploadByBatchRequest pictureUploadByBatchRequest, User loginUser) {
         String searchText = pictureUploadByBatchRequest.getSearchText();
@@ -450,6 +550,11 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return uploadCount;
     }
 
+    /**
+     * 异步清理图片文件（包括原图和缩略图）
+     *
+     * @param oldPicture 旧图片对象
+     */
     @Async
     @Override
     public void clearPictureFile(Picture oldPicture) {
@@ -472,21 +577,27 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * 对字符串进行压缩
-     * @param str
-     * @return
+     * 对字符串进行压缩（用于Redis缓存键压缩）
+     *
+     * @param str 要压缩的字符串
+     * @return 压缩后的Base64字符串
      */
     private String compress(String str) {
         // 使用Hutool压缩
-            try {
-                byte[] compressed = ZipUtil.gzip(str, String.valueOf(StandardCharsets.UTF_8));
-                return Base64.getEncoder().encodeToString(compressed);
-            } catch (Exception e) {
-                throw new RuntimeException("Hutool压缩失败", e);
-            }
+        try {
+            byte[] compressed = ZipUtil.gzip(str, String.valueOf(StandardCharsets.UTF_8));
+            return Base64.getEncoder().encodeToString(compressed);
+        } catch (Exception e) {
+            throw new RuntimeException("Hutool压缩失败", e);
+        }
     }
 
-    // 使用Hutool解压缩
+    /**
+     * 解压缩字符串
+     *
+     * @param compressedStr 压缩的Base64字符串
+     * @return 解压缩后的原始字符串
+     */
     private String decompress(String compressedStr) {
         try {
             byte[] compressed = Base64.getDecoder().decode(compressedStr);

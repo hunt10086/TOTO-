@@ -17,14 +17,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Component
-public class CosManager {  
-  
+public class CosManager {
+
     @Resource
     private CosClientConfig cosClientConfig;
-  
-    @Resource  
+
+    @Resource
     private COSClient cosClient;
-  
+
     // ... 一些操作 COS 的方法
 
     /**
@@ -53,7 +53,7 @@ public class CosManager {
     /**
      * 上传对象（附带图片信息）
      *
-     * @param key  唯一键  
+     * @param key  唯一键
      * @param file 文件
      */
     public PutObjectResult putPictureObject(String key, File file) {
@@ -72,7 +72,7 @@ public class CosManager {
         compressRule.setFileId(webpKey);
         rules.add(compressRule);
         // 缩略图处理,对长度大于40kb的图片处理
-        if (file.length() >  40 * 1024) {
+        if (file.length() > 40 * 1024) {
             PicOperations.Rule thumbnailRule = new PicOperations.Rule();
             thumbnailRule.setBucket(cosClientConfig.getBucket());
             String thumbnailKey = FileUtil.mainName(key) + "_thumbnail." + FileUtil.getSuffix(key);
@@ -95,8 +95,6 @@ public class CosManager {
     public void deleteObject(String key) throws CosClientException {
         cosClient.deleteObject(cosClientConfig.getBucket(), key);
     }
-
-
 
 
 }
