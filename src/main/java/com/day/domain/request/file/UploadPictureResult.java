@@ -44,5 +44,10 @@ public class UploadPictureResult {
      * 缩略图片 url
      */
     private String thumbnailUrl;
+
+    /**
+     * 空间id
+     */
+    private Long spaceId;
   
 }

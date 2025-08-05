@@ -1,9 +1,7 @@
 package com.day.controller;
 
-import com.day.annotion.AuthCheck;
 import com.day.common.BaseResponse;
 import com.day.common.ResultUtils;
-import com.day.constant.UserConstant;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

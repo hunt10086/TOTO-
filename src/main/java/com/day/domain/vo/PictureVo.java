@@ -92,6 +92,10 @@ public class PictureVo implements Serializable {
      */
     private String thumbnailUrl;
 
+    /**
+     * 空间id
+     */
+    private Long spaceId;
 
     /**
      * 用户信息

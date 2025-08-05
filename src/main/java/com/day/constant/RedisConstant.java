@@ -8,4 +8,6 @@ public interface RedisConstant {
     String REDIS_PICTURE = "picture:";
 
     String REDIS_PICTURE_LIST = "picture_list:";
+
+    String REDIS_SPACE_LOCK = "space:lock:";
 }

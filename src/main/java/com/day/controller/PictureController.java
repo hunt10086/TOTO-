@@ -16,7 +16,6 @@ import com.day.service.PictureService;
 import com.day.service.UserService;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,7 +30,7 @@ import java.util.List;
 @RestController
 @RequestMapping("picture")
 @Slf4j
-public class pictureController {
+public class PictureController {
 
     @Resource
     private UserService userService;
@@ -46,9 +45,10 @@ public class pictureController {
     public BaseResponse<PictureVo> uploadPicture(
             @RequestPart("file") MultipartFile multipartFile,
             Long id,
+            Long spaceId,
             HttpServletRequest request) {
         User loginUser = userService.getCurrentUser(request);
-        PictureVo pictureVO = pictureService.uploadPicture(multipartFile, id, loginUser);
+        PictureVo pictureVO = pictureService.uploadPicture(multipartFile, id, loginUser, spaceId);
         return ResultUtils.success(pictureVO);
     }
 
@@ -59,9 +59,10 @@ public class pictureController {
     public BaseResponse<PictureVo> uploadPictureByUrl(
             String url,
             Long id,
+            Long spaceId,
             HttpServletRequest request) {
         User loginUser = userService.getCurrentUser(request);
-        PictureVo pictureVO = pictureService.uploadPicture(url, id, loginUser);
+        PictureVo pictureVO = pictureService.uploadPicture(url, id, loginUser, spaceId);
         return ResultUtils.success(pictureVO);
     }
 

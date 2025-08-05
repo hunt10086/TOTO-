@@ -20,15 +20,6 @@ public interface PictureService extends IService<Picture> {
 
 
     /**
-     * 上传图片
-     *
-     * @param inputSource
-     * @param id
-     * @param loginUser
-     * @return
-     */
-
-    /**
      * 上传或更新图片
      *
      * @param inputSource 图片输入源（文件或URL）
@@ -36,7 +27,7 @@ public interface PictureService extends IService<Picture> {
      * @param loginUser   当前登录用户
      * @return 图片视图对象
      */
-    PictureVo uploadPicture(Object inputSource, Long id, User loginUser);
+    PictureVo uploadPicture(Object inputSource, Long id, User loginUser,Long spaceId);
 
     /**
      * 上传新图片

@@ -94,6 +94,15 @@ public class PictureQueryRequest implements Serializable {
      * 审核时间
      */
     private Date reviewTime;
+    /**
+     * 空间id
+     */
+    private Long spaceId;
+    /**
+     *
+     * 判断spaceId是否为空
+     */
+    private boolean flag;
   
     private static final long serialVersionUID = 1L;  
 }

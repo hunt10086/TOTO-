@@ -9,7 +9,6 @@ import org.springframework.session.data.redis.config.annotation.web.http.EnableR
 @SpringBootApplication
 @EnableAsync
 @MapperScan("com.day.mapper")
-@EnableRedisHttpSession
 public class SmartGalleryBackendApplication {
 
     public static void main(String[] args) {

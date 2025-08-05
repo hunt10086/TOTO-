@@ -13,8 +13,8 @@ public class PictureEditRequest implements Serializable {
      */  
     private Long id;  
   
-    /**  
-     * 图片名称  
+    /**
+     * 图片名称
      */  
     private String name;  
   
@@ -32,6 +32,7 @@ public class PictureEditRequest implements Serializable {
      * 标签  
      */  
     private List<String> tags;
-  
-    private static final long serialVersionUID = 1L;  
+
+
+    private static final long serialVersionUID = 1L;
 }

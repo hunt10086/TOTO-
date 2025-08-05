@@ -29,7 +29,7 @@ import static com.day.constant.UserConstant.*;
  */
 @RestController
 @RequestMapping("user")
-public class userController {
+public class UserController {
 
     @Resource
     private UserService userService;
