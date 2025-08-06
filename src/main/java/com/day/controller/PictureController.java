@@ -69,7 +69,6 @@ public class PictureController {
     /**
      * 删除图片
      */
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @GetMapping("/delete")
     public BaseResponse<Boolean> deletePicture(HttpServletRequest request, Long picId) {
         User loginUser = userService.getCurrentUser(request);
@@ -99,7 +98,6 @@ public class PictureController {
     public BaseResponse<List<PictureVo>> searchPictureVo(@RequestBody PictureQueryRequest pictureQueryRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         User loginUser = userService.getCurrentUser(request);
-        pictureQueryRequest.setReviewStatus(PictureReviewStatusEnum.PASS.getValue());
         return ResultUtils.success(pictureService.getPictureVoList(pictureQueryRequest, loginUser));
     }
 
@@ -169,6 +167,13 @@ public class PictureController {
         return ResultUtils.success(pictureTagCategory);
     }
 
+    /**
+     * 管理员审核图片
+     *
+     * @param pictureReviewRequest 图片审核请求
+     * @param request              HTTP请求对象
+     * @return 审核是否成功
+     */
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @PostMapping("/review")
     public BaseResponse<Boolean> reviewPicture(@RequestBody PictureReviewRequest pictureReviewRequest, HttpServletRequest request) {
@@ -180,6 +185,13 @@ public class PictureController {
     }
 
 
+    /**
+     * 管理员批量上传图片
+     *
+     * @param pictureUploadByBatchRequest 批量上传请求
+     * @param request                      HTTP请求对象
+     * @return 成功上传的图片数量
+     */
     @PostMapping("/upload/batch")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Integer> uploadPictureByBatch(

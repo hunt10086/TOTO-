@@ -55,6 +55,12 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     @Resource
     private UserService userService;
 
+    /**
+     * 校验空间参数
+     *
+     * @param space 空间对象
+     * @param add   是否为新增操作
+     */
     @Override
     public void validSpace(Space space, boolean add) {
         ThrowUtils.throwIf(space == null, ErrorCode.PARAMS_ERROR);
@@ -80,6 +86,11 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         }
     }
 
+    /**
+     * 根据空间级别填充空间配置
+     *
+     * @param space 空间对象
+     */
     @Override
     public void fillSpaceBySpaceLevel(Space space) {
         // 根据空间级别，自动填充限额
@@ -96,6 +107,13 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         }
     }
 
+    /**
+     * 创建空间
+     *
+     * @param spaceAddRequest 空间创建请求
+     * @param user            当前用户
+     * @return 创建是否成功
+     */
     @Override
     public boolean createSpace(SpaceAddRequest spaceAddRequest, User user) {
         ThrowUtils.throwIf(spaceAddRequest == null, ErrorCode.PARAMS_ERROR);
@@ -132,6 +150,13 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         }
     }
 
+    /**
+     * 更新空间
+     *
+     * @param spaceUpdateRequest 空间更新请求
+     * @param user              当前用户
+     * @return 更新是否成功
+     */
     @Override
     public boolean updateSpace(SpaceUpdateRequest spaceUpdateRequest, User user){
         ThrowUtils.throwIf(spaceUpdateRequest == null, ErrorCode.PARAMS_ERROR);
@@ -148,6 +173,13 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         return this.updateById(space);
     }
 
+    /**
+     * 编辑空间
+     *
+     * @param spaceEditRequest 空间编辑请求
+     * @param user             当前用户
+     * @return 编辑是否成功
+     */
     @Override
     public boolean editSpace(SpaceEditRequest spaceEditRequest, User user){
         ThrowUtils.throwIf(spaceEditRequest == null, ErrorCode.PARAMS_ERROR);
@@ -161,6 +193,13 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         return this.updateById(space);
     }
 
+    /**
+     * 删除空间
+     *
+     * @param spaceId 空间ID
+     * @param user    当前用户
+     * @return 删除是否成功
+     */
     @Override
     public boolean deleteSpace(Long spaceId, User user){
         ThrowUtils.throwIf(spaceId == null, ErrorCode.PARAMS_ERROR);
@@ -169,7 +208,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         if(space == null){
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
-        if(!space.getUserId().equals(user.getId())||!user.getUserRole().equals(ADMIN_ROLE)){
+        if(!space.getUserId().equals(user.getId())&&!user.getUserRole().equals(ADMIN_ROLE)){
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
         Long id=space.getId();

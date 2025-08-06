@@ -94,6 +94,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
      * @param inputSource 图片输入源（文件或URL）
      * @param id          图片ID（为空表示新增，非空表示更新）
      * @param loginUser   当前登录用户
+     * @param spaceId     空间ID
      * @return 图片视图对象
      */
     @Override
@@ -122,7 +123,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         if (id != null) {
             Picture oldPicture = pictureMapper.selectById(id);
             ThrowUtils.throwIf(oldPicture == null, ErrorCode.NOT_FOUND_ERROR, "图片不存在");
-            if (Objects.equals(loginUser.getUserRole(), ADMIN_ROLE) || Objects.equals(loginUser.getId(), oldPicture.getUserId())) {
+            if (!Objects.equals(loginUser.getUserRole(), ADMIN_ROLE) && Objects.equals(loginUser.getId(), oldPicture.getUserId())) {
                 throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
             }
             Long oldSpaceId = oldPicture.getSpaceId();
@@ -164,7 +165,12 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         picture.setPicScale(uploadPictureResult.getPicScale());
         picture.setUserId(loginUser.getId());
         picture.setSpaceId(spaceId);
-        this.fillReviewParams(picture, loginUser);
+        if(spaceId==null){
+            this.fillReviewParams(picture, loginUser);
+        }else{
+            picture.setReviewStatus(PictureReviewStatusEnum.PASS.getValue());
+        }
+
 
         if (id != null) {
             picture.setId(id);
@@ -318,7 +324,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
         this.validPicture(picture);
         picture.setEditTime(new Date());
-        this.fillReviewParams(picture, user);
+        //this.fillReviewParams(picture, user);
         int i = pictureMapper.updateById(picture);
         return i > 0;
     }
@@ -387,6 +393,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         //默认查询公共图库
+        pictureQueryRequest.setReviewStatus(PictureReviewStatusEnum.PASS.getValue());
         pictureQueryRequest.setFlag(true);
         if(pictureQueryRequest.getSpaceId() != null) {
             if(!Objects.equals(pictureQueryRequest.getUserId(), user.getId())) {
@@ -401,7 +408,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             return JSONUtil.toList(stringRedisTemplate.opsForValue().get(redisKey), PictureVo.class);
         }
         QueryWrapper<Picture> queryWrapper = this.getQueryWrapper(pictureQueryRequest);
-        if(pictureQueryRequest.isFlag()==false) {
+        if(!pictureQueryRequest.isFlag()) {
             queryWrapper.eq("space_id", pictureQueryRequest.getSpaceId());
         }
         Page<Picture> page = new Page<>(count, pageSize);
@@ -461,6 +468,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             picture.setReviewerId(loginUser.getId());
             picture.setReviewMessage("管理员自动过审");
             picture.setReviewTime(new Date());
+
         } else {
             // 非管理员，创建或编辑都要改为待审核
             picture.setReviewStatus(PictureReviewStatusEnum.REVIEWING.getValue());
