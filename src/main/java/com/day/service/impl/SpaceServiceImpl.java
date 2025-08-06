@@ -1,0 +1,214 @@
+package com.day.service.impl;
+
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.util.ObjUtil;
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.StringUtils;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.day.Enum.SpaceLevelEnum;
+import com.day.domain.Picture;
+import com.day.domain.Space;
+import com.day.domain.User;
+import com.day.domain.request.space.SpaceAddRequest;
+import com.day.domain.request.space.SpaceEditRequest;
+import com.day.domain.request.space.SpaceQueryRequest;
+import com.day.domain.request.space.SpaceUpdateRequest;
+import com.day.domain.vo.SpaceVO;
+import com.day.exception.BusinessException;
+import com.day.exception.ErrorCode;
+import com.day.exception.ThrowUtils;
+import com.day.mapper.PictureMapper;
+import com.day.service.SpaceService;
+import com.day.mapper.SpaceMapper;
+import com.day.service.UserService;
+import jakarta.annotation.Resource;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.Objects;
+
+import static com.day.constant.RedisConstant.REDIS_SPACE_LOCK;
+import static com.day.constant.SpaceConstant.*;
+import static com.day.constant.UserConstant.ADMIN_ROLE;
+
+/**
+ * @author 666
+ * @description 针对表【space(空间)】的数据库操作Service实现
+ * @createDate 2025-08-04 14:17:56
+ */
+@Service
+public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
+        implements SpaceService {
+
+    @Resource
+    private RedissonClient redissonClient;
+
+    @Resource
+    private TransactionTemplate transactionTemplate;
+
+    @Resource
+    private PictureMapper pictureMapper;
+
+    @Resource
+    private UserService userService;
+
+    @Override
+    public void validSpace(Space space, boolean add) {
+        ThrowUtils.throwIf(space == null, ErrorCode.PARAMS_ERROR);
+        // 从对象中取值
+        String spaceName = space.getSpaceName();
+        Integer spaceLevel = space.getSpaceLevel();
+        SpaceLevelEnum spaceLevelEnum = SpaceLevelEnum.getEnumByValue(spaceLevel);
+        // 要创建
+        if (add) {
+            if (StrUtil.isBlank(spaceName)) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "空间名称不能为空");
+            }
+            if (spaceLevel == null) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "空间级别不能为空");
+            }
+        }
+        // 修改数据时，如果要改空间级别
+        if (spaceLevel != null && spaceLevelEnum == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "空间级别不存在");
+        }
+        if (StrUtil.isNotBlank(spaceName) && spaceName.length() > MAX_SPACE_NAME_LENGTH) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "空间名称过长");
+        }
+    }
+
+    @Override
+    public void fillSpaceBySpaceLevel(Space space) {
+        // 根据空间级别，自动填充限额
+        SpaceLevelEnum spaceLevelEnum = SpaceLevelEnum.getEnumByValue(space.getSpaceLevel());
+        if (spaceLevelEnum != null) {
+            long maxSize = spaceLevelEnum.getMaxSize();
+            if (space.getMaxSize() == null) {
+                space.setMaxSize(maxSize);
+            }
+            long maxCount = spaceLevelEnum.getMaxCount();
+            if (space.getMaxCount() == null) {
+                space.setMaxCount(maxCount);
+            }
+        }
+    }
+
+    @Override
+    public boolean createSpace(SpaceAddRequest spaceAddRequest, User user) {
+        ThrowUtils.throwIf(spaceAddRequest == null, ErrorCode.PARAMS_ERROR);
+        ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
+        Space space = new Space();
+        BeanUtil.copyProperties(spaceAddRequest, space);
+
+        if (StringUtils.isEmpty(space.getSpaceName())) {
+            space.setSpaceName("默认空间");
+        }
+        fillSpaceBySpaceLevel(space);
+        validSpace(space, true);
+
+        long userId = user.getId();
+        if (space.getSpaceLevel() != SpaceLevelEnum.COMMON.getValue() && !Objects.equals(user.getUserRole(), ADMIN_ROLE)) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR,"无权限");
+        }
+        RLock lock = redissonClient.getLock(REDIS_SPACE_LOCK + userId);
+        boolean flag = lock.tryLock();
+        if (!flag) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        try {
+            boolean exists = lambdaQuery().eq(Space::getUserId, userId).exists();
+            if (exists) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR);
+            }
+            space.setUserId(userId);
+            return this.save(space);
+        } catch (Exception e) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,"只能创建一个空间");
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public boolean updateSpace(SpaceUpdateRequest spaceUpdateRequest, User user){
+        ThrowUtils.throwIf(spaceUpdateRequest == null, ErrorCode.PARAMS_ERROR);
+        ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
+//        if(!Objects.equals(user.getUserRole(), ADMIN_ROLE)){
+//            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+//        }
+        Space oldSpace = lambdaQuery().eq(Space::getId, spaceUpdateRequest.getId()).one();
+        ThrowUtils.throwIf(oldSpace == null, ErrorCode.PARAMS_ERROR);
+        Space space = new Space();
+        BeanUtil.copyProperties(spaceUpdateRequest, space);
+        fillSpaceBySpaceLevel(space);
+        this.validSpace(space, false);
+        return this.updateById(space);
+    }
+
+    @Override
+    public boolean editSpace(SpaceEditRequest spaceEditRequest, User user){
+        ThrowUtils.throwIf(spaceEditRequest == null, ErrorCode.PARAMS_ERROR);
+        ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
+
+        Space oldSpace = lambdaQuery().eq(Space::getId, spaceEditRequest.getId()).one();
+        ThrowUtils.throwIf(oldSpace == null, ErrorCode.PARAMS_ERROR);
+        Space space = new Space();
+        BeanUtil.copyProperties(spaceEditRequest, space);
+        this.validSpace(space, false);
+        return this.updateById(space);
+    }
+
+    @Override
+    public boolean deleteSpace(Long spaceId, User user){
+        ThrowUtils.throwIf(spaceId == null, ErrorCode.PARAMS_ERROR);
+        ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
+        Space space = lambdaQuery().eq(Space::getId, spaceId).one();
+        if(space == null){
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        if(!space.getUserId().equals(user.getId())||!user.getUserRole().equals(ADMIN_ROLE)){
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+        }
+        Long id=space.getId();
+        Boolean flag=transactionTemplate.execute(status -> {
+            pictureMapper.delete(new QueryWrapper<Picture>().eq("space_id", id));
+            this.removeById(spaceId);
+            return true;
+        });
+        return Boolean.TRUE.equals(flag);
+    }
+
+    /**
+     * 构建空间查询条件
+     *
+     * @param spaceQueryRequest 图片查询请求
+     * @return 查询条件包装器
+     */
+    @Override
+    public QueryWrapper<Space> getQueryWrapper(SpaceQueryRequest spaceQueryRequest) {
+        QueryWrapper<Space> queryWrapper = new QueryWrapper<>();
+        if (spaceQueryRequest == null) {
+            return queryWrapper;
+        }
+        // 从对象中取值
+        Long id = spaceQueryRequest.getId();
+        Long userId = spaceQueryRequest.getUserId();
+        String spaceName = spaceQueryRequest.getSpaceName();
+        Integer spaceLevel = spaceQueryRequest.getSpaceLevel();
+        queryWrapper.eq(ObjUtil.isNotEmpty(id), "id", id);
+        queryWrapper.eq(ObjUtil.isNotEmpty(userId), "user_id", userId);
+        queryWrapper.like(ObjUtil.isNotEmpty(spaceName), "space_name", spaceName);
+        queryWrapper.eq(ObjUtil.isNotEmpty(spaceLevel), "space_level", spaceLevel);
+        // 排序
+        queryWrapper.orderByDesc("create_time");
+        return queryWrapper;
+    }
+
+}
+
+
+
+
