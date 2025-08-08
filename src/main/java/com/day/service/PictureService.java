@@ -151,7 +151,6 @@ public interface PictureService extends IService<Picture> {
             User loginUser
     );
 
-
     /**
      * 异步清理图片文件（包括原图和缩略图）
      *
@@ -159,4 +158,6 @@ public interface PictureService extends IService<Picture> {
      */
     @Async
     void clearPictureFile(Picture oldPicture);
+
+    void batchEditPicture(PictureEditByBatchRequest pictureEditByBatchRequest, User loginUser);
 }

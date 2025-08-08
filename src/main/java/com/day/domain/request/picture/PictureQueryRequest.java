@@ -103,6 +103,13 @@ public class PictureQueryRequest implements Serializable {
      * 判断spaceId是否为空
      */
     private boolean flag;
+
+    /**
+     * 时间范围
+     */
+    private Date beginTime;
+
+    private Date endTime;
   
     private static final long serialVersionUID = 1L;  
 }

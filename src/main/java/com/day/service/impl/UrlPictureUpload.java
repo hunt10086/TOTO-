@@ -1,10 +1,12 @@
 package com.day.service.impl;
 
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.RandomUtil;
 import cn.hutool.http.HttpUtil;
 import com.day.exception.ErrorCode;
 import com.day.exception.ThrowUtils;
 import com.day.manager.upload.PictureUploadTemplate;
+import com.day.utlis.ImageFormatDetector;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -36,9 +38,10 @@ public class UrlPictureUpload extends PictureUploadTemplate {
      */
     @Override
     protected String getOriginFilename(Object inputSource) {
-        String fileUrl = (String) inputSource;
-        // 从 URL 中提取文件名  
-        return FileUtil.mainName(fileUrl);
+        String name = RandomUtil.randomString(16);
+        String fileUrl = name+"."+ImageFormatDetector.getImageFormat((String) inputSource);
+        // 从 URL 中提取文件名
+        return fileUrl;
     }
 
     /**
@@ -54,4 +57,5 @@ public class UrlPictureUpload extends PictureUploadTemplate {
         // 下载文件到临时目录  
         HttpUtil.downloadFile(fileUrl, file);
     }
+
 }

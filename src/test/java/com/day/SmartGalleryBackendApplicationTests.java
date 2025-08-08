@@ -7,6 +7,7 @@ import cn.hutool.json.JSONUtil;
 import com.day.domain.User;
 import com.day.domain.request.picture.PictureQueryRequest;
 import com.day.service.UserService;
+import com.day.utlis.ImageFormatDetector;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,6 +84,12 @@ class SmartGalleryBackendApplicationTests {
     }
 
 
+    @Test
+    void contextLoads3() {
+        String originalKey= "https://img-baofun.zhhainiao.com/pcwallpaper_ugc_mobile/live/b0bb0e27dc93e91a5a0b43152773f87a_preview.jpg";
+        String s=ImageFormatDetector.getImageFormat(originalKey);
+        System.out.println("."+s);
+    }
 
 
 

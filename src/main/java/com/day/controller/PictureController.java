@@ -204,4 +204,13 @@ public class PictureController {
         return ResultUtils.success(uploadCount);
     }
 
+
+    @PostMapping("/edit/batch")
+    public BaseResponse<Boolean> editPictureByBatch(@RequestBody PictureEditByBatchRequest pictureEditByBatchRequest, HttpServletRequest request) {
+        ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
+        User loginUser = userService.getCurrentUser(request);
+        pictureService.batchEditPicture(pictureEditByBatchRequest, loginUser);
+        return ResultUtils.success(true);
+    }
+
 }

@@ -24,6 +24,12 @@ public class Picture implements Serializable {
      */
     private String url;
 
+
+    /**
+     * 图片原url
+     */
+    private String originUrl;
+
     /**
      * 图片名称
      */

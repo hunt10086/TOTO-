@@ -2,13 +2,20 @@ package com.day.domain.request.file;
 
 import lombok.Data;
 
+import java.util.Date;
+
 @Data
 public class UploadPictureResult {  
   
     /**  
      * 图片地址  
      */  
-    private String url;  
+    private String url;
+
+    /**
+     * 图片原url
+     */
+    private String originUrl;
   
     /**  
      * 图片名称  
@@ -49,5 +56,7 @@ public class UploadPictureResult {
      * 空间id
      */
     private Long spaceId;
-  
+
+
+
 }

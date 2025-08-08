@@ -29,6 +29,7 @@ import com.day.mapper.SpaceMapper;
 import com.day.service.PictureService;
 import com.day.service.SpaceService;
 import com.day.service.UserService;
+import com.day.utlis.UrlParser;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
@@ -155,6 +156,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
         //创建图片
         Picture picture = new Picture();
+        picture.setOriginUrl(uploadPictureResult.getOriginUrl());
         picture.setUrl(uploadPictureResult.getUrl());
         picture.setThumbnailUrl(uploadPictureResult.getThumbnailUrl());
         picture.setName(uploadPictureResult.getPicName());
@@ -165,9 +167,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         picture.setPicScale(uploadPictureResult.getPicScale());
         picture.setUserId(loginUser.getId());
         picture.setSpaceId(spaceId);
-        if(spaceId==null){
+        if (spaceId == null) {
             this.fillReviewParams(picture, loginUser);
-        }else{
+        } else {
             picture.setReviewStatus(PictureReviewStatusEnum.PASS.getValue());
         }
 
@@ -381,7 +383,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     public List<PictureVo> getPictureVoList(PictureQueryRequest pictureQueryRequest, User user) {
         ThrowUtils.throwIf(pictureQueryRequest == null, ErrorCode.NOT_FOUND_ERROR);
         ThrowUtils.throwIf(user == null, ErrorCode.NOT_LOGIN_ERROR);
-        ThrowUtils.throwIf(user.getId()==null, ErrorCode.NOT_LOGIN_ERROR);
+        ThrowUtils.throwIf(user.getId() == null, ErrorCode.NOT_LOGIN_ERROR);
 
         int pageSize = pictureQueryRequest.getPageSize();
         int count = pictureQueryRequest.getCurrent();
@@ -395,8 +397,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         //默认查询公共图库
         pictureQueryRequest.setReviewStatus(PictureReviewStatusEnum.PASS.getValue());
         pictureQueryRequest.setFlag(true);
-        if(pictureQueryRequest.getSpaceId() != null) {
-            if(!Objects.equals(pictureQueryRequest.getUserId(), user.getId())) {
+        if (pictureQueryRequest.getSpaceId() != null) {
+            if (!Objects.equals(pictureQueryRequest.getUserId(), user.getId())) {
                 throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
             }
             //只有空间所有者可查看空间图片
@@ -408,7 +410,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             return JSONUtil.toList(stringRedisTemplate.opsForValue().get(redisKey), PictureVo.class);
         }
         QueryWrapper<Picture> queryWrapper = this.getQueryWrapper(pictureQueryRequest);
-        if(!pictureQueryRequest.isFlag()) {
+        if (!pictureQueryRequest.isFlag()) {
             queryWrapper.eq("space_id", pictureQueryRequest.getSpaceId());
         }
         Page<Picture> page = new Page<>(count, pageSize);
@@ -543,6 +545,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         Long reviewerId = pictureQueryRequest.getReviewerId();
         Long spaceId = pictureQueryRequest.getSpaceId();
         boolean flag = pictureQueryRequest.isFlag();
+        Date beginTime = pictureQueryRequest.getBeginTime();
+        Date endTime = pictureQueryRequest.getEndTime();
         // 从多字段中搜索
         if (StrUtil.isNotBlank(searchText)) {
             // 需要拼接查询条件
@@ -565,6 +569,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         queryWrapper.like(ObjUtil.isNotEmpty(reviewMessage), "review_message", reviewMessage);
         queryWrapper.eq(ObjUtil.isNotEmpty(reviewerId), "reviewer_id", reviewerId);
         queryWrapper.isNull(flag, "space_id");
+        queryWrapper.le(ObjUtil.isNotEmpty(endTime), "create_time", endTime);
+        queryWrapper.ge(ObjUtil.isNotEmpty(beginTime), "create_time", beginTime);
         // JSON 数组查询
         if (CollUtil.isNotEmpty(tags)) {
             for (String tag : tags) {
@@ -670,13 +676,45 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         if (count > 1) {
             return;
         }
-        // FIXME 注意，这里的 url 包含了域名，实际上只要传 key 值（存储路径）就够了
-        cosManager.deleteObject(oldPicture.getUrl());
+        //只能传key
+        cosManager.deleteObject(UrlParser.getAfterCom(oldPicture.getUrl()));
+        cosManager.deleteObject(UrlParser.getAfterCom(oldPicture.getOriginUrl()));
         // 清理缩略图
-        String thumbnailUrl = oldPicture.getThumbnailUrl();
+        String thumbnailUrl = UrlParser.getAfterCom(oldPicture.getThumbnailUrl());
         if (StrUtil.isNotBlank(thumbnailUrl)) {
             cosManager.deleteObject(thumbnailUrl);
         }
+    }
+
+    @Override
+    public void batchEditPicture(PictureEditByBatchRequest pictureEditByBatchRequest, User loginUser) {
+        ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR);
+        ThrowUtils.throwIf(pictureEditByBatchRequest == null, ErrorCode.PARAMS_ERROR);
+
+        Long userId = loginUser.getId();
+        String category = pictureEditByBatchRequest.getCategory();
+        Long spaceId = pictureEditByBatchRequest.getSpaceId();
+        Space space=spaceMapper.selectById(spaceId);
+        String tags = JSONUtil.toJsonStr(pictureEditByBatchRequest.getTags());
+        List<Long> pictureIdList = pictureEditByBatchRequest.getPictureIdList();
+        if (StrUtil.isBlank(category) || StrUtil.isBlank(tags)) {
+            return;
+        }
+        if(!Objects.equals(space.getUserId(), userId)) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+        }
+
+        List<Picture> list = this.lambdaQuery()
+                .select(Picture::getId,Picture::getSpaceId)
+                .eq(Picture::getSpaceId,spaceId)
+                .in(Picture::getId, pictureIdList)
+                .list();
+
+        list.forEach(picture -> {
+                    picture.setCategory(category);
+                    picture.setTags(tags);
+                });
+        pictureMapper.updateById(list);
     }
 
     /**
