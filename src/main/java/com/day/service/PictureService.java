@@ -1,6 +1,7 @@
 package com.day.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.day.api.aliyun.model.CreateOutPaintingTaskResponse;
 import com.day.domain.Picture;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.day.domain.User;
@@ -160,4 +161,6 @@ public interface PictureService extends IService<Picture> {
     void clearPictureFile(Picture oldPicture);
 
     void batchEditPicture(PictureEditByBatchRequest pictureEditByBatchRequest, User loginUser);
+
+    CreateOutPaintingTaskResponse createPictureOutPaintingTask(CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest, User loginUser);
 }

@@ -161,9 +161,6 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     public boolean updateSpace(SpaceUpdateRequest spaceUpdateRequest, User user){
         ThrowUtils.throwIf(spaceUpdateRequest == null, ErrorCode.PARAMS_ERROR);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
-//        if(!Objects.equals(user.getUserRole(), ADMIN_ROLE)){
-//            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
-//        }
         Space oldSpace = lambdaQuery().eq(Space::getId, spaceUpdateRequest.getId()).one();
         ThrowUtils.throwIf(oldSpace == null, ErrorCode.PARAMS_ERROR);
         Space space = new Space();

@@ -7,7 +7,7 @@ import java.net.URL;
 	public class ImageFormatDetector {
 	    // 常见图片后缀集合
 	    private static final Set<String> IMAGE_EXTENSIONS = new HashSet<>(Arrays.asList(
-	        "jpg", "jpeg", "png", "webp"
+	        "jpg", "jpeg", "png"
 	    ));
 	    public static String getImageFormat(String imageUrl) {
 	        if (imageUrl == null || imageUrl.trim().isEmpty()) {

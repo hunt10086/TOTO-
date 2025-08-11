@@ -12,6 +12,9 @@ import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.day.Enum.PictureReviewStatusEnum;
+import com.day.api.aliyun.model.AliYunAiApi;
+import com.day.api.aliyun.model.CreateOutPaintingTaskRequest;
+import com.day.api.aliyun.model.CreateOutPaintingTaskResponse;
 import com.day.domain.Picture;
 import com.day.domain.Space;
 import com.day.domain.User;
@@ -89,6 +92,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     @Resource
     private TransactionTemplate transactionTemplate;
 
+    @Resource
+    private AliYunAiApi aliYunAiApi;
+
     /**
      * 上传或更新图片
      *
@@ -129,7 +135,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             }
             Long oldSpaceId = oldPicture.getSpaceId();
             if (spaceId != null) {
-                if (Objects.equals(oldSpaceId, spaceId)) {
+                if (!Objects.equals(oldSpaceId, spaceId)) {
                     throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
                 }
             } else {
@@ -156,6 +162,11 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
         //创建图片
         Picture picture = new Picture();
+        if (id != null) {
+            picture.setId(id);
+            picture.setEditTime(new Date());
+            this.clearPictureFile(picture);
+        }
         picture.setOriginUrl(uploadPictureResult.getOriginUrl());
         picture.setUrl(uploadPictureResult.getUrl());
         picture.setThumbnailUrl(uploadPictureResult.getThumbnailUrl());
@@ -174,11 +185,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
 
 
-        if (id != null) {
-            picture.setId(id);
-            picture.setEditTime(new Date());
-            this.clearPictureFile(picture);
-        }
+
         Long finalSpaceId = spaceId;
         transactionTemplate.execute(status -> {
             boolean result = this.saveOrUpdate(picture);
@@ -231,6 +238,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         picture.setPicFormat(uploadPictureResult.getPicFormat());
         picture.setPicScale(uploadPictureResult.getPicScale());
         picture.setUserId(loginUser.getId());
+        picture.setOriginUrl(uploadPictureResult.getOriginUrl());
+        picture.setThumbnailUrl(uploadPictureResult.getThumbnailUrl());
         this.fillReviewParams(picture, loginUser);
 
         boolean res = this.saveOrUpdate(picture);
@@ -262,6 +271,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         // 开启事务
         transactionTemplate.execute(status -> {
             // 操作数据库
+            this.clearPictureFile(picture);
             boolean result = this.removeById(picId);
             ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
             // 释放额度
@@ -276,7 +286,6 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             }
             return true;
         });
-        this.clearPictureFile(picture);
         return true;
     }
 
@@ -543,7 +552,6 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         Integer reviewStatus = pictureQueryRequest.getReviewStatus();
         String reviewMessage = pictureQueryRequest.getReviewMessage();
         Long reviewerId = pictureQueryRequest.getReviewerId();
-        Long spaceId = pictureQueryRequest.getSpaceId();
         boolean flag = pictureQueryRequest.isFlag();
         Date beginTime = pictureQueryRequest.getBeginTime();
         Date endTime = pictureQueryRequest.getEndTime();
@@ -631,7 +639,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "获取元素失败");
         }
         Elements imgElementList = div.select("img.mimg");
-        int uploadCount = 0;
+        int uploadCount = 1;
         for (Element imgElement : imgElementList) {
             String fileUrl = imgElement.attr("src");
             if (StrUtil.isBlank(fileUrl)) {
@@ -652,7 +660,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
                 log.error("图片上传失败", e);
                 continue;
             }
-            if (uploadCount >= count) {
+            if (uploadCount > count) {
                 break;
             }
         }
@@ -668,7 +676,10 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     @Override
     public void clearPictureFile(Picture oldPicture) {
         // 判断该图片是否被多条记录使用
-        String pictureUrl = oldPicture.getUrl();
+        Picture picture = pictureMapper.selectById(oldPicture.getId());
+        String pictureUrl = picture.getUrl();
+        String pictureOriginUrl=picture.getOriginUrl();
+        String pictureThumbnailUrl=picture.getThumbnailUrl();
         long count = this.lambdaQuery()
                 .eq(Picture::getUrl, pictureUrl)
                 .count();
@@ -677,12 +688,15 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             return;
         }
         //只能传key
-        cosManager.deleteObject(UrlParser.getAfterCom(oldPicture.getUrl()));
-        cosManager.deleteObject(UrlParser.getAfterCom(oldPicture.getOriginUrl()));
+        if(StringUtils.isNotBlank(pictureUrl)) {
+            cosManager.deleteObject(UrlParser.getAfterCom(pictureUrl));
+        }
+        if(StringUtils.isNotBlank(pictureOriginUrl)) {
+            cosManager.deleteObject(UrlParser.getAfterCom(pictureOriginUrl));
+        }
         // 清理缩略图
-        String thumbnailUrl = UrlParser.getAfterCom(oldPicture.getThumbnailUrl());
-        if (StrUtil.isNotBlank(thumbnailUrl)) {
-            cosManager.deleteObject(thumbnailUrl);
+        if (StrUtil.isNotBlank(pictureThumbnailUrl)) {
+            cosManager.deleteObject(UrlParser.getAfterCom(pictureThumbnailUrl));
         }
     }
 
@@ -716,6 +730,27 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
                 });
         pictureMapper.updateById(list);
     }
+
+    @Override
+    public CreateOutPaintingTaskResponse createPictureOutPaintingTask(CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest, User loginUser) {
+        // 获取图片信息
+        Long pictureId = createPictureOutPaintingTaskRequest.getPictureId();
+        Picture picture = Optional.ofNullable(this.getById(pictureId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR));
+        // 权限校验
+        if(!picture.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+        }
+        // 构造请求参数
+        CreateOutPaintingTaskRequest taskRequest = new CreateOutPaintingTaskRequest();
+        CreateOutPaintingTaskRequest.Input input = new CreateOutPaintingTaskRequest.Input();
+        input.setImageUrl(picture.getUrl());
+        taskRequest.setInput(input);
+        BeanUtil.copyProperties(createPictureOutPaintingTaskRequest, taskRequest);
+        // 创建任务
+        return aliYunAiApi.createOutPaintingTask(taskRequest);
+    }
+
 
     /**
      * 对字符串进行压缩（用于Redis缓存键压缩）

@@ -1,7 +1,11 @@
 package com.day.controller;
 
+import cn.hutool.core.util.StrUtil;
 import com.day.Enum.PictureReviewStatusEnum;
 import com.day.annotion.AuthCheck;
+import com.day.api.aliyun.model.AliYunAiApi;
+import com.day.api.aliyun.model.CreateOutPaintingTaskResponse;
+import com.day.api.aliyun.model.GetOutPaintingTaskResponse;
 import com.day.common.BaseResponse;
 import com.day.common.ResultUtils;
 import com.day.constant.UserConstant;
@@ -10,6 +14,7 @@ import com.day.domain.User;
 import com.day.domain.request.picture.*;
 import com.day.domain.vo.PictureTagCategory;
 import com.day.domain.vo.PictureVo;
+import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
 import com.day.exception.ThrowUtils;
 import com.day.service.PictureService;
@@ -37,6 +42,9 @@ public class PictureController {
 
     @Resource
     private PictureService pictureService;
+
+    @Resource
+    private AliYunAiApi aliYunAiApi;
 
     /**
      * 上传图片（可重新上传）
@@ -72,7 +80,7 @@ public class PictureController {
     @GetMapping("/delete")
     public BaseResponse<Boolean> deletePicture(HttpServletRequest request, Long picId) {
         User loginUser = userService.getCurrentUser(request);
-        boolean res = pictureService.DeletePic(loginUser, picId);
+            boolean res = pictureService.DeletePic(loginUser, picId);
         if (res) {
             return ResultUtils.success(true);
         } else {
@@ -160,8 +168,8 @@ public class PictureController {
     @GetMapping("/tag_category")
     public BaseResponse<PictureTagCategory> listPictureTagCategory() {
         PictureTagCategory pictureTagCategory = new PictureTagCategory();
-        List<String> tagList = Arrays.asList("热门", "搞笑", "生活", "高清", "艺术", "校园", "背景", "简历", "创意", "二次元");
-        List<String> categoryList = Arrays.asList("模板", "电商", "表情包", "素材", "海报", "壁纸");
+        List<String> tagList = Arrays.asList("热门", "搞笑", "生活", "高清", "艺术", "校园", "背景", "创意", "二次元","美女","潮流","大自然");
+        List<String> categoryList = Arrays.asList("模板", "表情包", "素材", "海报", "壁纸");
         pictureTagCategory.setTagList(tagList);
         pictureTagCategory.setCategoryList(categoryList);
         return ResultUtils.success(pictureTagCategory);
@@ -204,7 +212,7 @@ public class PictureController {
         return ResultUtils.success(uploadCount);
     }
 
-
+    
     @PostMapping("/edit/batch")
     public BaseResponse<Boolean> editPictureByBatch(@RequestBody PictureEditByBatchRequest pictureEditByBatchRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
@@ -212,5 +220,31 @@ public class PictureController {
         pictureService.batchEditPicture(pictureEditByBatchRequest, loginUser);
         return ResultUtils.success(true);
     }
+
+    /**
+     * 创建 AI 扩图任务
+     */
+    @PostMapping("/out_painting/create_task")
+    public BaseResponse<CreateOutPaintingTaskResponse> createPictureOutPaintingTask(
+            @RequestBody CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest,
+            HttpServletRequest request) {
+        if (createPictureOutPaintingTaskRequest == null || createPictureOutPaintingTaskRequest.getPictureId() == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        User loginUser = userService.getCurrentUser(request);
+        CreateOutPaintingTaskResponse response = pictureService.createPictureOutPaintingTask(createPictureOutPaintingTaskRequest, loginUser);
+        return ResultUtils.success(response);
+    }
+
+    /**
+     * 查询 AI 扩图任务
+     */
+    @GetMapping("/out_painting/get_task")
+    public BaseResponse<GetOutPaintingTaskResponse> getPictureOutPaintingTask(String taskId) {
+        ThrowUtils.throwIf(StrUtil.isBlank(taskId), ErrorCode.PARAMS_ERROR);
+        GetOutPaintingTaskResponse task = aliYunAiApi.getOutPaintingTask(taskId);
+        return ResultUtils.success(task);
+    }
+
 
 }
