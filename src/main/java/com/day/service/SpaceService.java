@@ -1,15 +1,13 @@
 package com.day.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.day.domain.Picture;
-import com.day.domain.Space;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.day.domain.Space;
 import com.day.domain.User;
 import com.day.domain.request.space.SpaceAddRequest;
 import com.day.domain.request.space.SpaceEditRequest;
 import com.day.domain.request.space.SpaceQueryRequest;
 import com.day.domain.request.space.SpaceUpdateRequest;
-import com.day.domain.vo.SpaceVO;
 
 /**
 * @author 666
@@ -77,4 +75,6 @@ public interface SpaceService extends IService<Space> {
      * @return 查询条件包装器
      */
     QueryWrapper<Space> getQueryWrapper(SpaceQueryRequest spaceQueryRequest);
+
+    void checkSpaceAuth(User loginUser, Space space);
 }

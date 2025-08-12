@@ -14,7 +14,6 @@ import com.day.domain.request.space.SpaceAddRequest;
 import com.day.domain.request.space.SpaceEditRequest;
 import com.day.domain.request.space.SpaceQueryRequest;
 import com.day.domain.request.space.SpaceUpdateRequest;
-import com.day.domain.vo.SpaceVO;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
 import com.day.exception.ThrowUtils;
@@ -243,6 +242,19 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         return queryWrapper;
     }
 
+    /**
+     * 空间权限校验
+     *
+     * @param loginUser
+     * @param space
+     */
+    @Override
+    public void checkSpaceAuth(User loginUser, Space space) {
+        // 仅本人或管理员可访问
+        if (!space.getUserId().equals(loginUser.getId()) && !loginUser.getUserRole().equals(ADMIN_ROLE)) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+        }
+    }
 }
 
 

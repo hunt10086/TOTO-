@@ -342,8 +342,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
     /**
      * 根据ID获取图片对象
+     * 该方法用于从数据库中查询指定ID的图片信息
      *
-     * @param id 图片ID
+     * @param id 图片ID，必须为非空且大于等于0的有效值
      * @return 图片对象
      */
     @Override
@@ -664,7 +665,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
                 break;
             }
         }
-        return uploadCount;
+        return uploadCount-1;
     }
 
     /**
