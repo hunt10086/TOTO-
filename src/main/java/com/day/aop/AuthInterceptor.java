@@ -5,6 +5,8 @@ import com.day.annotion.AuthCheck;
 import com.day.domain.User;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
+import com.day.mapper.SpaceUserMapper;
+import com.day.service.SpaceUserService;
 import com.day.service.UserService;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,6 +28,13 @@ public class AuthInterceptor {
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private SpaceUserMapper spaceUserMapper;
+
+    @Resource
+    private SpaceUserService spaceUserService;
+
 
     /**
      * 执行拦截
@@ -59,4 +68,41 @@ public class AuthInterceptor {
         // 通过权限校验，放行
         return joinPoint.proceed();
     }
+
+//    /**
+//     * 环绕拦截器，用于检查用户是否有权限访问特定空间
+//     * 该方法会检查传入的空间参数，验证用户是否具有所需的权限级别
+//     *
+//     * @param joinPoint 连接点，用于获取方法参数和执行目标方法
+//     * @param authCheck 注解对象，包含所需的权限级别信息
+//     * @return 目标方法的执行结果
+//     * @throws Throwable 如果没有权限或发生其他异常
+//     */
+//    @Around("@annotation(authCheck)")
+//    public Object spaceInterceptor(ProceedingJoinPoint joinPoint, AuthCheck authCheck) throws Throwable {
+//        // 从注解中获取必须的角色级别
+//        String mustRole = authCheck.mustPermission();
+//        // 获取方法参数中的空间对象
+//        Space space = (Space) joinPoint.getArgs()[0];
+//        User user = (User) joinPoint.getArgs()[1];
+//        // 查询空间对应的用户信息
+//        SpaceUser spaceUser = spaceUserService
+//                .lambdaQuery()
+//                .eq(SpaceUser::getSpaceId, space.getId())
+//                .eq(SpaceUser::getUserId, user.getId()).one();
+//        // 如果空间用户不存在，抛出参数错误异常
+//        if (spaceUser == null) {
+//            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+//        }
+//        // 获取用户的空间角色枚举
+//        SpaceRoleEnum spaceRoleEnum = SpaceRoleEnum.getEnumByValue(spaceUser.getSpaceRole());
+//
+//        // 检查用户角色是否有效，以及用户角色级别是否小于所需角色级别
+//        if (spaceRoleEnum == null || spaceRoleEnum.getNumber() < Objects.requireNonNull(SpaceRoleEnum.getEnumByValue(mustRole)).getNumber()) {
+//            // 如果权限不足，抛出无权限异常
+//            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+//        }
+//        // 权限检查通过，继续执行目标方法
+//        return joinPoint.proceed();
+//    }
 }

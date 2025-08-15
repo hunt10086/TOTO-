@@ -1,10 +1,10 @@
 package com.day.domain.vo;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
+import com.day.domain.User;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.beans.BeanUtils;
 
 import java.util.Date;
 
@@ -58,6 +58,36 @@ public class UserVo {
      * 更新时间
      */
     private Date updateTime;
+
+    /**
+     * 封装类转对象
+     *
+     * @param UserVo
+     * @return
+     */
+    public static User voToObj(UserVo userVo) {
+        if (userVo == null) {
+            return null;
+        }
+        User user = new User();
+        BeanUtils.copyProperties(userVo, user);
+        return user;
+    }
+
+    /**
+     * 对象转封装类
+     *
+     * @param user
+     * @return
+     */
+    public static UserVo objToVo(User user) {
+        if (user == null) {
+            return null;
+        }
+        UserVo userVO = new UserVo();
+        BeanUtils.copyProperties(user, userVO);
+        return userVO;
+    }
 
 
 }

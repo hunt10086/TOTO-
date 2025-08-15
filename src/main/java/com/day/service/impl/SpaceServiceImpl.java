@@ -7,8 +7,10 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.day.Enum.SpaceLevelEnum;
+import com.day.Enum.SpaceTypeEnum;
 import com.day.domain.Picture;
 import com.day.domain.Space;
+import com.day.domain.SpaceUser;
 import com.day.domain.User;
 import com.day.domain.request.space.SpaceAddRequest;
 import com.day.domain.request.space.SpaceEditRequest;
@@ -18,6 +20,7 @@ import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
 import com.day.exception.ThrowUtils;
 import com.day.mapper.PictureMapper;
+import com.day.mapper.SpaceUserMapper;
 import com.day.service.SpaceService;
 import com.day.mapper.SpaceMapper;
 import com.day.service.UserService;
@@ -31,6 +34,7 @@ import java.util.Objects;
 
 import static com.day.constant.RedisConstant.REDIS_SPACE_LOCK;
 import static com.day.constant.SpaceConstant.*;
+import static com.day.constant.SpaceUserConstant.SPACE_USER_ADMIN;
 import static com.day.constant.UserConstant.ADMIN_ROLE;
 
 /**
@@ -54,6 +58,10 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     @Resource
     private UserService userService;
 
+    @Resource
+    private SpaceUserMapper spaceUserMapper;
+
+
     /**
      * 校验空间参数
      *
@@ -66,6 +74,8 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         // 从对象中取值
         String spaceName = space.getSpaceName();
         Integer spaceLevel = space.getSpaceLevel();
+        Integer spaceType = space.getSpaceType();
+        SpaceTypeEnum spaceTypeEnum = SpaceTypeEnum.getEnumByValue(spaceType);
         SpaceLevelEnum spaceLevelEnum = SpaceLevelEnum.getEnumByValue(spaceLevel);
         // 要创建
         if (add) {
@@ -75,10 +85,16 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
             if (spaceLevel == null) {
                 throw new BusinessException(ErrorCode.PARAMS_ERROR, "空间级别不能为空");
             }
+            if (spaceType == null) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "空间类型不能为空");
+            }
         }
         // 修改数据时，如果要改空间级别
         if (spaceLevel != null && spaceLevelEnum == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "空间级别不存在");
+        }
+        if (spaceTypeEnum == null && spaceType != null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "空间类型不存在");
         }
         if (StrUtil.isNotBlank(spaceName) && spaceName.length() > MAX_SPACE_NAME_LENGTH) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "空间名称过长");
@@ -123,12 +139,15 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         if (StringUtils.isEmpty(space.getSpaceName())) {
             space.setSpaceName("默认空间");
         }
+        if (space.getSpaceType() == null) {
+            space.setSpaceType(SpaceTypeEnum.PRIVATE.getValue());
+        }
         fillSpaceBySpaceLevel(space);
         validSpace(space, true);
 
         long userId = user.getId();
         if (space.getSpaceLevel() != SpaceLevelEnum.COMMON.getValue() && !Objects.equals(user.getUserRole(), ADMIN_ROLE)) {
-            throw new BusinessException(ErrorCode.NO_AUTH_ERROR,"无权限");
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限");
         }
         RLock lock = redissonClient.getLock(REDIS_SPACE_LOCK + userId);
         boolean flag = lock.tryLock();
@@ -136,14 +155,30 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         try {
-            boolean exists = lambdaQuery().eq(Space::getUserId, userId).exists();
+            boolean exists = lambdaQuery()
+                    .eq(Space::getUserId, userId)
+                    .eq(Space::getSpaceType, space.getSpaceType())
+                    .exists();
             if (exists) {
                 throw new BusinessException(ErrorCode.PARAMS_ERROR);
             }
             space.setUserId(userId);
-            return this.save(space);
+            this.save(space);
+            Long spaceId=this.lambdaQuery()
+                    .eq(Space::getUserId, userId)
+                    .eq(Space::getSpaceType,space.getSpaceType())
+                    .one()
+                    .getId();
+            if (space.getSpaceType()==SpaceTypeEnum.TEAM.getValue()) {
+                SpaceUser spaceUser = new SpaceUser();
+                spaceUser.setSpaceId(spaceId);
+                spaceUser.setUserId(userId);
+                spaceUser.setSpaceRole(SPACE_USER_ADMIN);
+                spaceUserMapper.insert(spaceUser);
+            }
+            return true;
         } catch (Exception e) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR,"只能创建一个空间");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "每种类型的空间只能创建一个");
         } finally {
             lock.unlock();
         }
@@ -153,11 +188,11 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
      * 更新空间
      *
      * @param spaceUpdateRequest 空间更新请求
-     * @param user              当前用户
+     * @param user               当前用户
      * @return 更新是否成功
      */
     @Override
-    public boolean updateSpace(SpaceUpdateRequest spaceUpdateRequest, User user){
+    public boolean updateSpace(SpaceUpdateRequest spaceUpdateRequest, User user) {
         ThrowUtils.throwIf(spaceUpdateRequest == null, ErrorCode.PARAMS_ERROR);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
         Space oldSpace = lambdaQuery().eq(Space::getId, spaceUpdateRequest.getId()).one();
@@ -177,7 +212,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
      * @return 编辑是否成功
      */
     @Override
-    public boolean editSpace(SpaceEditRequest spaceEditRequest, User user){
+    public boolean editSpace(SpaceEditRequest spaceEditRequest, User user) {
         ThrowUtils.throwIf(spaceEditRequest == null, ErrorCode.PARAMS_ERROR);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
 
@@ -197,18 +232,18 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
      * @return 删除是否成功
      */
     @Override
-    public boolean deleteSpace(Long spaceId, User user){
+    public boolean deleteSpace(Long spaceId, User user) {
         ThrowUtils.throwIf(spaceId == null, ErrorCode.PARAMS_ERROR);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
         Space space = lambdaQuery().eq(Space::getId, spaceId).one();
-        if(space == null){
+        if (space == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
-        if(!space.getUserId().equals(user.getId())&&!user.getUserRole().equals(ADMIN_ROLE)){
+        if (!space.getUserId().equals(user.getId()) && !user.getUserRole().equals(ADMIN_ROLE)) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
-        Long id=space.getId();
-        Boolean flag=transactionTemplate.execute(status -> {
+        Long id = space.getId();
+        Boolean flag = transactionTemplate.execute(status -> {
             pictureMapper.delete(new QueryWrapper<Picture>().eq("space_id", id));
             this.removeById(spaceId);
             return true;
@@ -233,10 +268,12 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         Long userId = spaceQueryRequest.getUserId();
         String spaceName = spaceQueryRequest.getSpaceName();
         Integer spaceLevel = spaceQueryRequest.getSpaceLevel();
+        Integer spaceType = spaceQueryRequest.getSpaceType();
         queryWrapper.eq(ObjUtil.isNotEmpty(id), "id", id);
         queryWrapper.eq(ObjUtil.isNotEmpty(userId), "user_id", userId);
         queryWrapper.like(ObjUtil.isNotEmpty(spaceName), "space_name", spaceName);
         queryWrapper.eq(ObjUtil.isNotEmpty(spaceLevel), "space_level", spaceLevel);
+        queryWrapper.eq(ObjUtil.isNotEmpty(spaceType), "space_type", spaceType);
         // 排序
         queryWrapper.orderByDesc("create_time");
         return queryWrapper;

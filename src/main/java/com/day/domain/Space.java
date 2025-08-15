@@ -1,10 +1,10 @@
 package com.day.domain;
 
 import com.baomidou.mybatisplus.annotation.*;
+import lombok.Data;
 
 import java.io.Serializable;
 import java.util.Date;
-import lombok.Data;
 
 /**
  * 空间
@@ -68,6 +68,11 @@ public class Space implements Serializable {
      * 更新时间
      */
     private Date updateTime;
+
+    /**
+     * 空间类型
+     */
+    private Integer spaceType;
 
     /**
      * 是否删除

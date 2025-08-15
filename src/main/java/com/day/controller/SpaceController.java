@@ -1,16 +1,14 @@
 package com.day.controller;
 
-import cn.hutool.core.bean.BeanUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.day.Enum.SpaceLevelEnum;
+import com.day.Enum.SpaceTypeEnum;
 import com.day.annotion.AuthCheck;
 import com.day.common.BaseResponse;
 import com.day.common.ResultUtils;
-import com.day.constant.UserConstant;
-import com.day.domain.Picture;
 import com.day.domain.Space;
+import com.day.domain.SpaceUser;
 import com.day.domain.User;
 import com.day.domain.request.space.*;
 import com.day.domain.vo.SpaceVO;
@@ -18,7 +16,7 @@ import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
 import com.day.exception.ThrowUtils;
 import com.day.mapper.SpaceMapper;
-import com.day.service.PictureService;
+import com.day.mapper.SpaceUserMapper;
 import com.day.service.SpaceService;
 import com.day.service.UserService;
 import jakarta.annotation.Resource;
@@ -31,6 +29,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+
+import static com.day.constant.UserConstant.ADMIN_ROLE;
 
 /**
  * @Author daylight
@@ -49,6 +49,9 @@ public class SpaceController {
 
     @Resource
     private SpaceMapper spaceMapper;
+
+    @Resource
+    private SpaceUserMapper spaceUserMapper;
 
     /**
      * 创建空间
@@ -76,7 +79,7 @@ public class SpaceController {
      * @return 更新是否成功
      */
     @PostMapping("/update")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @AuthCheck(mustRole = ADMIN_ROLE)
     public BaseResponse<Boolean> updateSpace(@RequestBody SpaceUpdateRequest spaceUpdateRequest, HttpServletRequest request) {
         User user = userService.getCurrentUser(request);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
@@ -139,12 +142,12 @@ public class SpaceController {
     /**
      * 管理员搜索空间
      *
-     * @param request             HTTP请求对象
-     * @param spaceQueryRequest   空间查询请求
+     * @param request           HTTP请求对象
+     * @param spaceQueryRequest 空间查询请求
      * @return 空间视图对象列表
      */
     @PostMapping("/search")
-    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @AuthCheck(mustRole = ADMIN_ROLE)
     public BaseResponse<List<SpaceVO>> listSpace(HttpServletRequest request, @RequestBody SpaceQueryRequest spaceQueryRequest) {
         User user = userService.getCurrentUser(request);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
@@ -167,16 +170,34 @@ public class SpaceController {
      * @param request HTTP请求对象
      * @return 空间视图对象
      */
-    @GetMapping("/get/one")
-    public BaseResponse<SpaceVO> getOne(Long id, HttpServletRequest request) {
+    @GetMapping("/get/private")
+    public BaseResponse<SpaceVO> getPrivateSpace(Long id, HttpServletRequest request) {
         User user = userService.getCurrentUser(request);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
         ThrowUtils.throwIf(id == null, ErrorCode.PARAMS_ERROR);
-        Space space = spaceMapper.selectOne(new QueryWrapper<Space>().eq("user_id", id));
+        Space space = spaceMapper.selectOne(new QueryWrapper<Space>().eq("user_id", id)
+                .eq("space_type", SpaceTypeEnum.PRIVATE.getValue()));
         if (space == null) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR);
         }
         return ResultUtils.success(SpaceVO.objToVo(space));
+    }
+
+    @GetMapping("/get/team")
+    public BaseResponse<List<SpaceVO>> getTeamSpace(HttpServletRequest request) {
+        User user = userService.getCurrentUser(request);
+        ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
+
+        return ResultUtils.success(
+                spaceMapper.selectList(new QueryWrapper<Space>().
+                                in("id", spaceUserMapper.selectList(new QueryWrapper<SpaceUser>()
+                                .eq("user_id", user.getId()))
+                                        .stream()
+                                        .map(SpaceUser::getSpaceId)
+                                        .collect(Collectors.toList())))
+                        .stream()
+                        .map(SpaceVO::objToVo)
+                        .collect(Collectors.toList()));
     }
 
     /**
@@ -186,15 +207,54 @@ public class SpaceController {
      * @param request HTTP请求对象
      * @return 空间视图对象
      */
-    @GetMapping("/search/one")
-    public BaseResponse<SpaceVO> searchOne(Long id, HttpServletRequest request) {
+    @GetMapping("/search/private")
+    public BaseResponse<SpaceVO> searchPrivate(Long id, HttpServletRequest request) {
         User user = userService.getCurrentUser(request);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
         ThrowUtils.throwIf(id == null, ErrorCode.PARAMS_ERROR);
         Space space = spaceMapper.selectOne(new QueryWrapper<Space>().eq("id", id));
-        if (!Objects.equals(space.getUserId(), user.getId()) && !Objects.equals(user.getUserRole(), UserConstant.ADMIN_ROLE)) {
+        if (space != null && space.getSpaceType().equals(SpaceTypeEnum.PRIVATE.getValue())
+                && !Objects.equals(space.getUserId(), user.getId()) && !Objects.equals(user.getUserRole(), ADMIN_ROLE)) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
+        return ResultUtils.success(SpaceVO.objToVo(space));
+    }
+
+
+/**
+ * 根据团队ID搜索团队信息
+ * @param id 团队ID
+ * @param request HTTP请求对象，用于获取当前用户信息
+ * @return BaseResponse<SpaceVO> 返回团队信息的视图对象
+ */
+    @GetMapping("/search/team")
+    public BaseResponse<SpaceVO> searchTeam(Long id, HttpServletRequest request) {
+    // 获取当前用户信息
+        User user = userService.getCurrentUser(request);
+    // 校验用户是否存在，如果不存在则抛出参数错误异常
+        ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
+    // 校验团队ID是否存在，如果不存在则抛出参数错误异常
+        ThrowUtils.throwIf(id == null, ErrorCode.PARAMS_ERROR);
+    // 根据ID查询空间信息
+        Space space = spaceMapper.selectOne(new QueryWrapper<Space>().eq("id", id));
+    // 判断空间类型是否为团队
+        if (!space.getSpaceType().equals(SpaceTypeEnum.TEAM.getValue())) {
+        // 如果不是团队类型，检查用户是否有权限访问
+        // 用户必须是管理员或者是空间的创建者才能访问
+            if(!user.getUserRole().equals(ADMIN_ROLE)&&!space.getUserId().equals(user.getId())){
+           // 如果没有权限，抛出无权限访问异常
+               throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+            }
+        }else{
+        // 如果是团队类型，检查用户是否是该团队成员
+        // 用户必须是管理员或者是团队成员才能访问
+            if(!user.getUserRole().equals(ADMIN_ROLE)
+                    &&!spaceUserMapper.exists(new QueryWrapper<SpaceUser>().eq("user_id",user.getId()).eq("space_id",id))){
+            // 如果不是团队成员且不是管理员，抛出无权限访问异常
+                throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+            }
+        }
+    // 将空间对象转换为视图对象并返回成功结果
         return ResultUtils.success(SpaceVO.objToVo(space));
     }
 

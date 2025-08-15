@@ -65,6 +65,11 @@ public class SpaceVO implements Serializable {
     private Date updateTime;
 
     /**
+     * 空间类型
+     */
+    private Integer spaceType;
+
+    /**
      * 创建用户信息
      */
     private UserVo user;

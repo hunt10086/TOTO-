@@ -1,14 +1,13 @@
 package com.day.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.service.IService;
 import com.day.api.aliyun.model.CreateOutPaintingTaskResponse;
 import com.day.domain.Picture;
-import com.baomidou.mybatisplus.extension.service.IService;
 import com.day.domain.User;
 import com.day.domain.request.picture.*;
 import com.day.domain.vo.PictureVo;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -160,7 +159,21 @@ public interface PictureService extends IService<Picture> {
     @Async
     void clearPictureFile(Picture oldPicture);
 
+/**
+ * 批量编辑图片的方法
+ *
+ * @param pictureEditByBatchRequest 包含批量编辑图片请求参数的对象，例如需要编辑的图片列表、编辑操作类型等
+ * @param loginUser 当前登录用户对象，用于验证用户权限和记录操作日志
+ */
     void batchEditPicture(PictureEditByBatchRequest pictureEditByBatchRequest, User loginUser);
 
+/**
+ * 创建图片外部绘制任务的方法
+ * 该方法用于接收用户请求并创建一个新的图片外部绘制任务
+ *
+ * @param createPictureOutPaintingTaskRequest 创建图片外部绘制任务的请求对象，包含创建任务所需的参数
+ * @param loginUser 执行当前操作的用户对象，用于权限验证和用户信息获取
+ * @return CreateOutPaintingTaskResponse 返回创建任务后的响应结果，包含任务ID、状态等信息
+ */
     CreateOutPaintingTaskResponse createPictureOutPaintingTask(CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest, User loginUser);
 }

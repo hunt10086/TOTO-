@@ -52,25 +52,42 @@ public class SpaceAnalyzeServiceImpl extends ServiceImpl<SpaceAnalyzeMapper, Spa
     private PictureMapper pictureMapper;
 
 
+/**
+ * 获取空间使用分析信息的方法
+ * @param spaceAnalyzeRequest 空间分析请求参数，包含查询条件
+ * @param request HTTP请求对象，用于获取当前用户信息
+ * @return SpaceUsageAnalyzeResponse 空间使用分析结果，包含已使用大小、数量、最大限制及使用比例等信息
+ */
     @Override
     public SpaceUsageAnalyzeResponse getAnalyze(SpaceAnalyzeRequest spaceAnalyzeRequest, HttpServletRequest request) {
+    // 校验请求参数是否为空
         ThrowUtils.throwIf(spaceAnalyzeRequest == null, ErrorCode.PARAMS_ERROR);
+    // 获取当前登录用户
         User loginUser = userService.getCurrentUser(request);
+    // 校验用户是否登录
         ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR);
+    // 获取空间ID
         Long spaceId = spaceAnalyzeRequest.getSpaceId();
 
+    // 判断是否查询所有空间或公共空间
         if (spaceAnalyzeRequest.isQueryAll() || spaceAnalyzeRequest.isQueryPublic()) {
+        // 检查用户是否为管理员
             boolean isAdmin = loginUser.getUserRole().equals(ADMIN_ROLE);
             ThrowUtils.throwIf(!isAdmin, ErrorCode.NO_AUTH_ERROR);
 
+        // 构建查询条件，只查询图片大小
             QueryWrapper<Picture> queryWrapper = new QueryWrapper<>();
             queryWrapper.select("pic_size");
+        // 如果不是查询所有空间，则只查询无空间ID的图片
             if (!spaceAnalyzeRequest.isQueryAll()) {
                 queryWrapper.isNull("space_id");
             }
+        // 执行查询并获取结果列表
             List<Object> list = pictureMapper.selectObjs(queryWrapper);
+        // 计算总大小和数量
             long sum = list.stream().mapToLong(size -> size instanceof Long ? (Long) size : 0).sum();
             long count = list.size();
+        // 构造并返回响应对象
             SpaceUsageAnalyzeResponse response = new SpaceUsageAnalyzeResponse();
             response.setUsedSize(sum);
             response.setUsedCount(count);
@@ -80,9 +97,13 @@ public class SpaceAnalyzeServiceImpl extends ServiceImpl<SpaceAnalyzeMapper, Spa
             response.setCountUsageRatio(null);
             return response;
         } else {
+        // 校验空间ID参数
             ThrowUtils.throwIf(spaceId == null || spaceId <= 0, ErrorCode.PARAMS_ERROR);
+        // 根据ID获取空间信息
             Space space = spaceService.getById(spaceId);
+        // 校验空间是否存在
             ThrowUtils.throwIf(space == null, ErrorCode.NOT_FOUND_ERROR, "空间不存在");
+        // 检查用户是否有权限访问该空间
             spaceService.checkSpaceAuth(loginUser, space);
 
             // 构造返回结果
@@ -100,46 +121,80 @@ public class SpaceAnalyzeServiceImpl extends ServiceImpl<SpaceAnalyzeMapper, Spa
         }
     }
 
+/**
+ * 根据分类获取空间分析数据
+ * @param spaceAnalyzeRequest 空间分析请求参数
+ * @param request HTTP请求对象
+ * @return 分类分析响应列表
+ */
     @Override
     public List<SpaceCategoryAnalyzeResponse> getAnalyzeByCategory(SpaceAnalyzeRequest spaceAnalyzeRequest, HttpServletRequest request) {
+    // 参数校验：如果请求参数为空，则抛出参数错误异常
         ThrowUtils.throwIf(spaceAnalyzeRequest == null, ErrorCode.PARAMS_ERROR);
+    // 检查用户是否有权限进行空间分析
         checkSpaceAnalyzeAuth(spaceAnalyzeRequest, request);
+    // 创建查询条件构造器
         QueryWrapper<Picture> queryWrapper = new QueryWrapper<>();
+    // 填充查询条件
         fillAnalyzeQueryWrapper(spaceAnalyzeRequest, queryWrapper);
+    // 设置查询字段：分类、数量、总大小，并按分类分组
         queryWrapper.select("category as category", "count(*) as count", "sum(pic_size) as total_size").
                 groupBy("category");
+    // 执行查询并将结果转换为流处理
         return pictureMapper.selectMaps(queryWrapper)
+            // 流式处理每个结果
                 .stream().map(result -> {
+                // 获取分类名称，如果为空则设为"未分类"
                     String category = result.get("category") != null ? result.get("category").toString() : "未分类";
+                // 获取图片数量
                     Long count = ((Number) result.get("count")).longValue();
+                // 获取图片总大小
                     Long totalSize = ((Number) result.get("total_size")).longValue();
+                // 构建并返回分类分析响应对象
                     return new SpaceCategoryAnalyzeResponse(category, count, totalSize);
                 }).collect(Collectors.toList());
     }
 
     @Override
+    /**
+     * 根据标签获取空间分析结果
+     * @param spaceAnalyzeRequest 空间分析请求参数，包含分析所需的条件信息
+     * @param request HTTP请求对象，用于获取用户信息和验证权限
+     * @return 返回标签分析响应列表，每个响应包含标签名称和出现次数
+     * @throws ErrorCode.PARAMS_ERROR 当请求参数为null时抛出
+     * @throws ErrorCode.NOT_LOGIN_ERROR 当请求对象为null时抛出
+     */
     public List<SpaceTagAnalyzeResponse> getAnalyzeByTag(SpaceAnalyzeRequest spaceAnalyzeRequest, HttpServletRequest request) {
+        // 检查请求参数是否为null，为null则抛出参数错误异常
         ThrowUtils.throwIf(spaceAnalyzeRequest == null, ErrorCode.PARAMS_ERROR);
+        // 检查请求对象是否为null，为null则抛出未登录异常
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
 
+        // 检查用户是否有权限进行空间分析
         checkSpaceAnalyzeAuth(spaceAnalyzeRequest, request);
+        // 创建查询条件构造器
         QueryWrapper<Picture> queryWrapper = new QueryWrapper<>();
+        // 填充查询条件
         fillAnalyzeQueryWrapper(spaceAnalyzeRequest, queryWrapper);
+        // 设置只查询tags字段
         queryWrapper.select("tags");
+        // 查询所有符合条件的图片标签数据
         List<String> list = pictureMapper.selectObjs(queryWrapper)
-                .stream()
-                .filter(Objects::nonNull)
-                .map(Object::toString)
-                .toList();
+                .stream() // 转换为流
+                .filter(Objects::nonNull) // 过滤掉null值
+                .map(Object::toString) // 将对象转换为字符串
+                .toList(); // 收集为列表
 
+        // 统计每个标签出现的次数
         Map<String, Long> tagsMap = list.stream()
-                .flatMap(tagJson -> JSONUtil.toList(tagJson, String.class).stream())
-                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+                .flatMap(tagJson -> JSONUtil.toList(tagJson, String.class).stream()) // 将JSON格式的标签列表转换为流
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting())); // 按标签分组并计数
 
+        // 将统计结果按出现次数降序排序，并转换为响应对象列表
         return tagsMap.entrySet().stream()
-                .sorted((o1, o2) -> Long.compare(o2.getValue(), o1.getValue()))
-                .map(entry -> new SpaceTagAnalyzeResponse(entry.getKey(), entry.getValue()))
-                .collect(Collectors.toList());
+                .sorted((o1, o2) -> Long.compare(o2.getValue(), o1.getValue())) // 按值降序排序
+                .map(entry -> new SpaceTagAnalyzeResponse(entry.getKey(), entry.getValue())) // 转换为响应对象
+                .collect(Collectors.toList()); // 收集为列表
     }
 
     /**
@@ -205,8 +260,15 @@ public class SpaceAnalyzeServiceImpl extends ServiceImpl<SpaceAnalyzeMapper, Spa
         throw new BusinessException(ErrorCode.PARAMS_ERROR, "未指定查询范围");
     }
 
+/**
+ * 获取空间大小分析结果
+ * @param spaceSizeAnalyzeRequest 空间大小分析请求参数
+ * @param request HTTP请求对象
+ * @return 返回空间大小分析结果列表
+ */
     @Override
     public List<SpaceSizeAnalyzeResponse> getSpaceSizeAnalyze(SpaceSizeAnalyzeRequest spaceSizeAnalyzeRequest, HttpServletRequest request) {
+    // 参数校验：如果请求参数为空，则抛出参数错误异常
         ThrowUtils.throwIf(spaceSizeAnalyzeRequest == null, ErrorCode.PARAMS_ERROR);
 
         // 检查权限
@@ -237,7 +299,14 @@ public class SpaceAnalyzeServiceImpl extends ServiceImpl<SpaceAnalyzeMapper, Spa
     }
 
     @Override
+    /**
+     * 获取空间用户分析数据
+     * @param spaceUserAnalyzeRequest 包含用户分析请求参数的对象
+     * @param request HTTP请求对象，用于获取用户信息和权限验证
+     * @return 返回空间用户分析响应列表，包含不同时间维度的统计数据
+     */
     public List<SpaceUserAnalyzeResponse> getSpaceUserAnalyze(SpaceUserAnalyzeRequest spaceUserAnalyzeRequest, HttpServletRequest request) {
+        // 参数校验：如果请求参数为空，则抛出参数错误异常
         ThrowUtils.throwIf(spaceUserAnalyzeRequest == null, ErrorCode.PARAMS_ERROR);
         // 检查权限
         checkSpaceAnalyzeAuth(spaceUserAnalyzeRequest, request);

@@ -12,6 +12,8 @@ import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.day.Enum.PictureReviewStatusEnum;
+import com.day.Enum.SpaceRoleEnum;
+import com.day.Enum.SpaceTypeEnum;
 import com.day.api.aliyun.model.AliYunAiApi;
 import com.day.api.aliyun.model.CreateOutPaintingTaskRequest;
 import com.day.api.aliyun.model.CreateOutPaintingTaskResponse;
@@ -31,6 +33,7 @@ import com.day.mapper.PictureMapper;
 import com.day.mapper.SpaceMapper;
 import com.day.service.PictureService;
 import com.day.service.SpaceService;
+import com.day.service.SpaceUserService;
 import com.day.service.UserService;
 import com.day.utlis.UrlParser;
 import jakarta.annotation.Resource;
@@ -93,6 +96,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     private TransactionTemplate transactionTemplate;
 
     @Resource
+    private SpaceUserService spaceUserService;
+
+    @Resource
     private AliYunAiApi aliYunAiApi;
 
     /**
@@ -113,16 +119,23 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             // 空间权限校验
             Space space = spaceMapper.selectById(spaceId);
             ThrowUtils.throwIf(space == null, ErrorCode.NOT_FOUND_ERROR, "空间不存在");
-            // 必须空间创建人（管理员）才能上传
-            if (!loginUser.getId().equals(space.getUserId())) {
-                throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "没有空间权限");
-            }
-            // 校验额度
-            if (space.getTotalCount() >= space.getMaxCount()) {
-                throw new BusinessException(ErrorCode.OPERATION_ERROR, "空间条数不足");
-            }
-            if (space.getTotalSize() >= space.getMaxSize()) {
-                throw new BusinessException(ErrorCode.OPERATION_ERROR, "空间大小不足");
+
+            if (space.getSpaceType().equals(SpaceTypeEnum.PRIVATE.getValue())) {
+                //若为私有空间
+                // 必须空间创建人（管理员）才能上传
+                if (!loginUser.getId().equals(space.getUserId())) {
+                    throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "没有空间权限");
+                }
+                // 校验额度
+                if (space.getTotalCount() >= space.getMaxCount()) {
+                    throw new BusinessException(ErrorCode.OPERATION_ERROR, "空间条数不足");
+                }
+                if (space.getTotalSize() >= space.getMaxSize()) {
+                    throw new BusinessException(ErrorCode.OPERATION_ERROR, "空间大小不足");
+                }
+            } else {
+                //公共空间校验权限
+                spaceUserService.checkUserPremission(spaceId, loginUser, SpaceRoleEnum.EDITOR.getValue());
             }
         }
 
@@ -160,6 +173,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
         UploadPictureResult uploadPictureResult = pictureUploadTemplate.uploadPicture(inputSource, path);
 
+
         //创建图片
         Picture picture = new Picture();
         if (id != null) {
@@ -183,7 +197,6 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         } else {
             picture.setReviewStatus(PictureReviewStatusEnum.PASS.getValue());
         }
-
 
 
         Long finalSpaceId = spaceId;
@@ -276,7 +289,12 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
             // 释放额度
             Long spaceId = picture.getSpaceId();
+            Space space = spaceMapper.selectById(spaceId);
             if (spaceId != null) {
+                //公共空间校验权限
+                if (space != null && space.getSpaceType().equals(SpaceTypeEnum.TEAM.getValue())) {
+                    spaceUserService.checkUserPremission(spaceId, user, SpaceRoleEnum.EDITOR.getValue());
+                }
                 boolean update = spaceService.lambdaUpdate()
                         .eq(Space::getId, spaceId)
                         .setSql("total_size = total_size - " + picture.getPicSize())
@@ -327,6 +345,13 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         ThrowUtils.throwIf(id == null, ErrorCode.NOT_FOUND_ERROR);
         Picture picture = pictureMapper.selectById(id);
         ThrowUtils.throwIf(picture == null, ErrorCode.NOT_FOUND_ERROR);
+        Long spaceId = picture.getSpaceId();
+        //判断是否有权限
+        if (spaceId != null) {
+            Space space = spaceMapper.selectById(spaceId);
+            if (space != null && space.getSpaceType().equals(SpaceTypeEnum.TEAM.getValue()))
+                spaceUserService.checkUserPremission(spaceId, user, SpaceRoleEnum.EDITOR.getValue());
+        }
         picture.setTags(JSONUtil.toJsonStr(pictureEditRequest.getTags()));
         BeanUtils.copyProperties(pictureEditRequest, picture);
 
@@ -392,7 +417,6 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     @Override
     public List<PictureVo> getPictureVoList(PictureQueryRequest pictureQueryRequest, User user) {
         ThrowUtils.throwIf(pictureQueryRequest == null, ErrorCode.NOT_FOUND_ERROR);
-        ThrowUtils.throwIf(user == null, ErrorCode.NOT_LOGIN_ERROR);
         ThrowUtils.throwIf(user.getId() == null, ErrorCode.NOT_LOGIN_ERROR);
 
         int pageSize = pictureQueryRequest.getPageSize();
@@ -408,10 +432,10 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         pictureQueryRequest.setReviewStatus(PictureReviewStatusEnum.PASS.getValue());
         pictureQueryRequest.setFlag(true);
         if (pictureQueryRequest.getSpaceId() != null) {
-            if (!Objects.equals(pictureQueryRequest.getUserId(), user.getId())) {
+            Space space = spaceMapper.selectById(pictureQueryRequest.getSpaceId());
+            if (space.getSpaceType().equals(SpaceTypeEnum.PRIVATE.getValue()) && !Objects.equals(pictureQueryRequest.getUserId(), user.getId())) {
                 throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
             }
-            //只有空间所有者可查看空间图片
             pictureQueryRequest.setFlag(false);
         }
         String json = JSONUtil.toJsonStr(pictureQueryRequest);
@@ -665,7 +689,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
                 break;
             }
         }
-        return uploadCount-1;
+        return uploadCount - 1;
     }
 
     /**
@@ -679,8 +703,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         // 判断该图片是否被多条记录使用
         Picture picture = pictureMapper.selectById(oldPicture.getId());
         String pictureUrl = picture.getUrl();
-        String pictureOriginUrl=picture.getOriginUrl();
-        String pictureThumbnailUrl=picture.getThumbnailUrl();
+        String pictureOriginUrl = picture.getOriginUrl();
+        String pictureThumbnailUrl = picture.getThumbnailUrl();
         long count = this.lambdaQuery()
                 .eq(Picture::getUrl, pictureUrl)
                 .count();
@@ -689,10 +713,10 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             return;
         }
         //只能传key
-        if(StringUtils.isNotBlank(pictureUrl)) {
+        if (StringUtils.isNotBlank(pictureUrl)) {
             cosManager.deleteObject(UrlParser.getAfterCom(pictureUrl));
         }
-        if(StringUtils.isNotBlank(pictureOriginUrl)) {
+        if (StringUtils.isNotBlank(pictureOriginUrl)) {
             cosManager.deleteObject(UrlParser.getAfterCom(pictureOriginUrl));
         }
         // 清理缩略图
@@ -709,26 +733,31 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         Long userId = loginUser.getId();
         String category = pictureEditByBatchRequest.getCategory();
         Long spaceId = pictureEditByBatchRequest.getSpaceId();
-        Space space=spaceMapper.selectById(spaceId);
+        Space space = spaceMapper.selectById(spaceId);
+        if (space.getSpaceType().equals(SpaceTypeEnum.TEAM.getValue())) {
+            spaceUserService.checkUserPremission(spaceId, loginUser, SpaceRoleEnum.EDITOR.getValue());
+        } else {
+            if (!Objects.equals(space.getUserId(), userId)) {
+                throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+            }
+        }
         String tags = JSONUtil.toJsonStr(pictureEditByBatchRequest.getTags());
         List<Long> pictureIdList = pictureEditByBatchRequest.getPictureIdList();
         if (StrUtil.isBlank(category) || StrUtil.isBlank(tags)) {
             return;
         }
-        if(!Objects.equals(space.getUserId(), userId)) {
-            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
-        }
+
 
         List<Picture> list = this.lambdaQuery()
-                .select(Picture::getId,Picture::getSpaceId)
-                .eq(Picture::getSpaceId,spaceId)
+                .select(Picture::getId, Picture::getSpaceId)
+                .eq(Picture::getSpaceId, spaceId)
                 .in(Picture::getId, pictureIdList)
                 .list();
 
         list.forEach(picture -> {
-                    picture.setCategory(category);
-                    picture.setTags(tags);
-                });
+            picture.setCategory(category);
+            picture.setTags(tags);
+        });
         pictureMapper.updateById(list);
     }
 
@@ -739,7 +768,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         Picture picture = Optional.ofNullable(this.getById(pictureId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_ERROR));
         // 权限校验
-        if(!picture.getUserId().equals(loginUser.getId())) {
+        if (!picture.getUserId().equals(loginUser.getId())) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
         // 构造请求参数
@@ -751,7 +780,6 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         // 创建任务
         return aliYunAiApi.createOutPaintingTask(taskRequest);
     }
-
 
     /**
      * 对字符串进行压缩（用于Redis缓存键压缩）

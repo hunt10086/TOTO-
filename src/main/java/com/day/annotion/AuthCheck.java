@@ -13,4 +13,9 @@ public @interface AuthCheck {
      * 必须有某个角色
      */
     String mustRole() default "";
+
+    /**
+     * 必须有某个权限
+     */
+    String mustPermission() default "";
 }

@@ -1,7 +1,6 @@
 package com.day.controller;
 
 import cn.hutool.core.util.StrUtil;
-import com.day.Enum.PictureReviewStatusEnum;
 import com.day.annotion.AuthCheck;
 import com.day.api.aliyun.model.AliYunAiApi;
 import com.day.api.aliyun.model.CreateOutPaintingTaskResponse;
@@ -169,7 +168,7 @@ public class PictureController {
     public BaseResponse<PictureTagCategory> listPictureTagCategory() {
         PictureTagCategory pictureTagCategory = new PictureTagCategory();
         List<String> tagList = Arrays.asList("热门", "搞笑", "生活", "高清", "艺术", "校园", "背景", "创意", "二次元","美女","潮流","大自然");
-        List<String> categoryList = Arrays.asList("模板", "表情包", "素材", "海报", "壁纸");
+        List<String> categoryList = Arrays.asList("默认", "表情包", "素材", "海报", "壁纸");
         pictureTagCategory.setTagList(tagList);
         pictureTagCategory.setCategoryList(categoryList);
         return ResultUtils.success(pictureTagCategory);

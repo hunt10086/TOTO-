@@ -29,6 +29,11 @@ public class SpaceQueryRequest implements Serializable {
     private Integer spaceLevel;
 
     /**
+     * 空间类型
+     */
+    private Integer spaceType;
+
+    /**
      * 分页参数
      */
 
