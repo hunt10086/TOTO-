@@ -115,9 +115,10 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         ThrowUtils.throwIf(inputSource == null, ErrorCode.OPERATION_ERROR, "图片为空");
         ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR);
 
+        Space space = spaceMapper.selectById(spaceId);
+
         if (spaceId != null) {
             // 空间权限校验
-            Space space = spaceMapper.selectById(spaceId);
             ThrowUtils.throwIf(space == null, ErrorCode.NOT_FOUND_ERROR, "空间不存在");
 
             if (space.getSpaceType().equals(SpaceTypeEnum.PRIVATE.getValue())) {
@@ -139,11 +140,11 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             }
         }
 
+        Picture oldPicture = pictureMapper.selectById(id);
         //判断是新增图片还是修改图片
         if (id != null) {
-            Picture oldPicture = pictureMapper.selectById(id);
             ThrowUtils.throwIf(oldPicture == null, ErrorCode.NOT_FOUND_ERROR, "图片不存在");
-            if (!Objects.equals(loginUser.getUserRole(), ADMIN_ROLE) && Objects.equals(loginUser.getId(), oldPicture.getUserId())) {
+            if (space.getSpaceType().equals(SpaceTypeEnum.PRIVATE.getValue()) && !Objects.equals(loginUser.getUserRole(), ADMIN_ROLE) && !Objects.equals(loginUser.getId(), oldPicture.getUserId())) {
                 throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
             }
             Long oldSpaceId = oldPicture.getSpaceId();
@@ -204,12 +205,22 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             boolean result = this.saveOrUpdate(picture);
             ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "图片上传失败");
             if (finalSpaceId != null) {
-                boolean update = spaceService.lambdaUpdate()
-                        .eq(Space::getId, finalSpaceId)
-                        .setSql("total_size = total_size + " + picture.getPicSize())
-                        .setSql("total_count = total_count + 1")
-                        .update();
-                ThrowUtils.throwIf(!update, ErrorCode.OPERATION_ERROR, "额度更新失败");
+                if (oldPicture != null) {
+                    boolean update = spaceService.lambdaUpdate()
+                            .eq(Space::getId, finalSpaceId)
+                            .setSql("total_size =total_size -" + oldPicture.getPicSize())
+                            .setSql("total_size = total_size + " + picture.getPicSize())
+                            .update();
+                    ThrowUtils.throwIf(!update, ErrorCode.OPERATION_ERROR, "额度更新失败");
+                } else {
+                    boolean update = spaceService.lambdaUpdate()
+                            .eq(Space::getId, finalSpaceId)
+                            .setSql("total_size = total_size + " + picture.getPicSize())
+                            .setSql("total_count=total_count + 1")
+                            .update();
+                    ThrowUtils.throwIf(!update, ErrorCode.OPERATION_ERROR, "额度更新失败");
+                }
+
             }
             return null;
         });
@@ -351,13 +362,14 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             Space space = spaceMapper.selectById(spaceId);
             if (space != null && space.getSpaceType().equals(SpaceTypeEnum.TEAM.getValue()))
                 spaceUserService.checkUserPremission(spaceId, user, SpaceRoleEnum.EDITOR.getValue());
+        } else {
+            if (!Objects.equals(picture.getUserId(), user.getId())) {
+                throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+            }
         }
         picture.setTags(JSONUtil.toJsonStr(pictureEditRequest.getTags()));
         BeanUtils.copyProperties(pictureEditRequest, picture);
 
-        if (!Objects.equals(picture.getUserId(), user.getId())) {
-            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
-        }
         this.validPicture(picture);
         picture.setEditTime(new Date());
         //this.fillReviewParams(picture, user);

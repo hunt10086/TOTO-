@@ -70,11 +70,21 @@ public interface SpaceService extends IService<Space> {
 
     /**
      * 构建空间查询条件
+     * <p>
+
+     * 该方法根据传入的空间查询请求参数，动态构建数据库查询条件包装器。
+     * 支持多种查询条件的组合，包括但不限于名称、状态、创建时间等字段的筛选。
+     * </p>
      *
-     * @param spaceQueryRequest 空间查询请求
+     * @param spaceQueryRequest 空间查询请求对象，包含所有可能的查询参数
      * @return 查询条件包装器
      */
     QueryWrapper<Space> getQueryWrapper(SpaceQueryRequest spaceQueryRequest);
 
+/**
+ * 检查用户对空间权限的方法
+ * @param loginUser 当前登录的用户对象，包含用户相关信息和权限
+ * @param space 需要检查权限的空间对象，包含空间相关信息和访问控制规则
+ */
     void checkSpaceAuth(User loginUser, Space space);
 }
