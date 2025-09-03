@@ -144,9 +144,8 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         }
         fillSpaceBySpaceLevel(space);
         validSpace(space, true);
-
         long userId = user.getId();
-        if (space.getSpaceLevel() != SpaceLevelEnum.COMMON.getValue() && !Objects.equals(user.getUserRole(), ADMIN_ROLE)) {
+        if (space.getSpaceLevel() != SpaceLevelEnum.COMMON.getValue() && !Objects.equals(user.getUserRole(), ADMIN_ROLE)&&user.getIsVip()==0) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限");
         }
         RLock lock = redissonClient.getLock(REDIS_SPACE_LOCK + userId);

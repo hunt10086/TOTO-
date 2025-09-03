@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.day.mapper.UserVipInfoMapper">
+
+    <resultMap id="BaseResultMap" type="com.day.domain.UserVipInfo">
+            <id property="id" column="id" />
+            <result property="userId" column="user_id" />
+            <result property="isVip" column="is_vip" />
+            <result property="vipLevel" column="vip_level" />
+            <result property="startTime" column="start_time" />
+            <result property="expireTime" column="expire_time" />
+            <result property="createTime" column="create_time" />
+            <result property="updateTime" column="update_time" />
+            <result property="isDelete" column="is_delete" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,user_id,is_vip,vip_level,start_time,expire_time,
+        create_time,update_time,is_delete
+    </sql>
+</mapper>

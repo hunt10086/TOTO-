@@ -5,17 +5,18 @@
 <mapper namespace="com.day.mapper.UserMapper">
 
     <resultMap id="BaseResultMap" type="com.day.domain.User">
-            <id property="id" column="id" />
-            <result property="userAccount" column="user_account" />
-            <result property="userPassword" column="user_password" />
-            <result property="userName" column="user_name" />
-            <result property="userAvatar" column="user_avatar" />
-            <result property="userProfile" column="user_profile" />
-            <result property="userRole" column="user_role" />
-            <result property="editTime" column="edit_time" />
-            <result property="createTime" column="create_time" />
-            <result property="updateTime" column="update_time" />
-            <result property="isDelete" column="is_delete" />
+        <id property="id" column="id"/>
+        <result property="userAccount" column="user_account"/>
+        <result property="userPassword" column="user_password"/>
+        <result property="userName" column="user_name"/>
+        <result property="userAvatar" column="user_avatar"/>
+        <result property="userProfile" column="user_profile"/>
+        <result property="userRole" column="user_role"/>
+        <result property="editTime" column="edit_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="isVip" column="is_vip"/>
+        <result property="isDelete" column="is_delete"/>
     </resultMap>
 
     <sql id="Base_Column_List">

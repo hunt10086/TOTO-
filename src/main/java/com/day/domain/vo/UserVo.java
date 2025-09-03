@@ -60,9 +60,14 @@ public class UserVo {
     private Date updateTime;
 
     /**
+     *  是否是会员
+     */
+    private Integer isVip;
+
+    /**
      * 封装类转对象
      *
-     * @param UserVo
+     * @param userVo
      * @return
      */
     public static User voToObj(UserVo userVo) {

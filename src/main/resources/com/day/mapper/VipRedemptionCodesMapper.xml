@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.day.mapper.VipRedemptionCodesMapper">
+
+    <resultMap id="BaseResultMap" type="com.day.domain.VipRedemptionCodes">
+            <id property="id" column="id" />
+            <result property="vipCode" column="vip_code" />
+            <result property="isUsed" column="is_used" />
+            <result property="userId" column="user_id" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,vip_code,is_used,user_id
+    </sql>
+</mapper>

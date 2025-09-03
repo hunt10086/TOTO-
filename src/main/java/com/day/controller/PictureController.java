@@ -18,6 +18,7 @@ import com.day.exception.ErrorCode;
 import com.day.exception.ThrowUtils;
 import com.day.service.PictureService;
 import com.day.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +34,7 @@ import java.util.List;
  */
 @RestController
 @RequestMapping("picture")
+//@Tag(name = "图片管理", description = "图片相关接口")
 @Slf4j
 public class PictureController {
 
@@ -49,6 +51,7 @@ public class PictureController {
      * 上传图片（可重新上传）
      */
     @PostMapping("/upload")
+    @Operation(summary = "上传图片", description = "上传图片文件到指定空间")
     public BaseResponse<PictureVo> uploadPicture(
             @RequestPart("file") MultipartFile multipartFile,
             Long id,
@@ -63,6 +66,7 @@ public class PictureController {
      * 上传图片（可重新上传）
      */
     @PostMapping("/upload/url")
+    @Operation(summary = "通过URL上传图片", description = "通过图片URL上传图片到指定空间")
     public BaseResponse<PictureVo> uploadPictureByUrl(
             String url,
             Long id,
@@ -77,6 +81,7 @@ public class PictureController {
      * 删除图片
      */
     @GetMapping("/delete")
+    @Operation(summary = "删除图片", description = "删除指定的图片")
     public BaseResponse<Boolean> deletePicture(HttpServletRequest request, Long picId) {
         User loginUser = userService.getCurrentUser(request);
             boolean res = pictureService.DeletePic(loginUser, picId);
@@ -92,6 +97,7 @@ public class PictureController {
      */
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @PostMapping("/search")
+    @Operation(summary = "搜索图片", description = "管理员搜索图片")
     public BaseResponse<List<Picture>> searchPicture(@RequestBody PictureQueryRequest pictureQueryRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         User loginUser = userService.getCurrentUser(request);
@@ -102,6 +108,7 @@ public class PictureController {
      * 普通用户搜索封装图片
      */
     @PostMapping("search/vo")
+    @Operation(summary = "搜索图片视图", description = "用户搜索图片并返回视图对象")
     public BaseResponse<List<PictureVo>> searchPictureVo(@RequestBody PictureQueryRequest pictureQueryRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         User loginUser = userService.getCurrentUser(request);
@@ -113,6 +120,7 @@ public class PictureController {
      */
     @PostMapping("/update")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @Operation(summary = "更新图片", description = "管理员更新图片信息")
     public BaseResponse<Boolean> updatePicture(@RequestBody PictureUpdateRequest pictureUpdateRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(pictureUpdateRequest == null, ErrorCode.OPERATION_ERROR, "请求参数为空");
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
@@ -124,6 +132,7 @@ public class PictureController {
      * 用户编辑图片
      */
     @PostMapping("/edit")
+    @Operation(summary = "编辑图片", description = "用户编辑自己的图片信息")
     public BaseResponse<Boolean> editPicture(@RequestBody PictureEditRequest pictureEditRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(pictureEditRequest == null, ErrorCode.OPERATION_ERROR, "请求参数为空");
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
@@ -136,6 +145,7 @@ public class PictureController {
      */
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @GetMapping("/get")
+    @Operation(summary = "获取图片", description = "管理员根据ID获取图片详情")
     public BaseResponse<Picture> getPicture(Long id, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         Picture picture = pictureService.getPicture(id);
@@ -150,6 +160,7 @@ public class PictureController {
      * 普通用户根据id获取图片
      */
     @GetMapping("/get/vo")
+    @Operation(summary = "获取图片视图", description = "用户根据ID获取图片视图对象")
     public BaseResponse<PictureVo> getPictureVo(Long id, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         PictureVo pictureVo = pictureService.getPicVo(id);
@@ -165,6 +176,7 @@ public class PictureController {
      * 图片 标签，分类
      */
     @GetMapping("/tag_category")
+    @Operation(summary = "获取图片标签分类", description = "获取图片的标签和分类列表")
     public BaseResponse<PictureTagCategory> listPictureTagCategory() {
         PictureTagCategory pictureTagCategory = new PictureTagCategory();
         List<String> tagList = Arrays.asList("热门", "搞笑", "生活", "高清", "艺术", "校园", "背景", "创意", "二次元","美女","潮流","大自然");
@@ -183,6 +195,7 @@ public class PictureController {
      */
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @PostMapping("/review")
+    @Operation(summary = "审核图片", description = "管理员审核图片内容")
     public BaseResponse<Boolean> reviewPicture(@RequestBody PictureReviewRequest pictureReviewRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         ThrowUtils.throwIf(pictureReviewRequest == null, ErrorCode.NOT_LOGIN_ERROR);
@@ -201,6 +214,7 @@ public class PictureController {
      */
     @PostMapping("/upload/batch")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @Operation(summary = "批量上传图片", description = "管理员批量上传图片")
     public BaseResponse<Integer> uploadPictureByBatch(
             @RequestBody PictureUploadByBatchRequest pictureUploadByBatchRequest,
             HttpServletRequest request
@@ -213,6 +227,7 @@ public class PictureController {
 
     
     @PostMapping("/edit/batch")
+    @Operation(summary = "批量编辑图片", description = "批量编辑图片信息")
     public BaseResponse<Boolean> editPictureByBatch(@RequestBody PictureEditByBatchRequest pictureEditByBatchRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(request == null, ErrorCode.NOT_LOGIN_ERROR);
         User loginUser = userService.getCurrentUser(request);
@@ -224,6 +239,7 @@ public class PictureController {
      * 创建 AI 扩图任务
      */
     @PostMapping("/out_painting/create_task")
+    @Operation(summary = "创建AI扩图任务", description = "创建AI图片扩展任务")
     public BaseResponse<CreateOutPaintingTaskResponse> createPictureOutPaintingTask(
             @RequestBody CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest,
             HttpServletRequest request) {
@@ -239,6 +255,7 @@ public class PictureController {
      * 查询 AI 扩图任务
      */
     @GetMapping("/out_painting/get_task")
+    @Operation(summary = "查询AI扩图任务", description = "查询AI图片扩展任务状态")
     public BaseResponse<GetOutPaintingTaskResponse> getPictureOutPaintingTask(String taskId) {
         ThrowUtils.throwIf(StrUtil.isBlank(taskId), ErrorCode.PARAMS_ERROR);
         GetOutPaintingTaskResponse task = aliYunAiApi.getOutPaintingTask(taskId);

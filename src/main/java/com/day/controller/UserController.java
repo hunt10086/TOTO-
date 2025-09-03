@@ -14,6 +14,7 @@ import com.day.domain.vo.UserVo;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
 import com.day.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.BeanUtils;
@@ -21,7 +22,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-import static com.day.constant.UserConstant.*;
+import static com.day.constant.UserConstant.ADMIN_ROLE;
+import static com.day.constant.UserConstant.USER_LOGIN_STATE;
 
 /**
  * @Author daylight
@@ -29,12 +31,14 @@ import static com.day.constant.UserConstant.*;
  */
 @RestController
 @RequestMapping("user")
+//@Tag(name = "用户管理", description = "用户相关接口")
 public class UserController {
 
     @Resource
     private UserService userService;
 
     @PostMapping("/login")
+    @Operation(summary = "用户登录", description = "用户账号密码登录")
     public BaseResponse<UserVo> userLogin(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request) {
         String account = userLoginRequest.getUserAccount();
         String password = userLoginRequest.getUserPassword();
@@ -50,6 +54,7 @@ public class UserController {
     }
 
     @PostMapping("/register")
+    @Operation(summary = "用户注册", description = "用户账号注册")
     public BaseResponse<Boolean> userRegister(@RequestBody UserRegisterRequest userRegisterRequest) {
         if(userRegisterRequest ==null) {
             return ResultUtils.error(ErrorCode.OPERATION_ERROR,"参数不完整");
@@ -64,6 +69,7 @@ public class UserController {
     }
 
     @PostMapping("/update")
+    @Operation(summary = "更新用户信息", description = "更新用户个人信息")
     public BaseResponse<UserVo> userUpdate(@RequestBody UserVo userVo) {
         if(userVo==null) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR,"修改参数为空");
@@ -79,6 +85,7 @@ public class UserController {
     }
 
     @GetMapping("/logout")
+    @Operation(summary = "用户登出", description = "用户退出登录")
     public BaseResponse<Boolean> logout(HttpServletRequest request) {
         User loginUser=(User) request.getSession().getAttribute(USER_LOGIN_STATE);
         if(loginUser==null||loginUser.getId()==null){
@@ -93,6 +100,7 @@ public class UserController {
     }
 
     @GetMapping("/current")
+    @Operation(summary = "获取当前用户", description = "获取当前登录用户信息")
     public BaseResponse<User> current(HttpServletRequest request) {
         User loginUser =(User) request.getSession().getAttribute(USER_LOGIN_STATE);
         if(loginUser==null||loginUser.getId()==null){
@@ -108,6 +116,7 @@ public class UserController {
 
     @AuthCheck(mustRole = ADMIN_ROLE)
     @PostMapping("/search")
+    @Operation(summary = "搜索用户", description = "管理员搜索用户信息")
     public BaseResponse<List<UserVo>> search(HttpServletRequest request,@RequestBody SearchText searchText) {
         User loginUser =(User) request.getSession().getAttribute(USER_LOGIN_STATE);
         if(loginUser==null||loginUser.getId()==null){
@@ -119,6 +128,7 @@ public class UserController {
 
     @AuthCheck(mustRole = ADMIN_ROLE)
     @GetMapping("/deleteUser")
+    @Operation(summary = "删除用户", description = "管理员删除用户")
     public BaseResponse<Boolean> deleteUser(HttpServletRequest request,Long userId) {
         User loginUser =(User) request.getSession().getAttribute(USER_LOGIN_STATE);
         if(loginUser==null||loginUser.getId()==null){
@@ -134,6 +144,7 @@ public class UserController {
 
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     @GetMapping("getUserList")
+    @Operation(summary = "获取用户列表", description = "管理员分页获取用户列表")
     public BaseResponse<List<UserVo>> getUserList(HttpServletRequest request,int current,int pageSize) {
         if(current<=0||pageSize<=0) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);

@@ -4,10 +4,10 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.Data;
 
 import java.io.Serializable;
 import java.util.Date;
-import lombok.Data;
 
 /**
  * 用户
@@ -70,6 +70,11 @@ public class User  implements Serializable {
      * 更新时间
      */
     private Date updateTime;
+
+    /**
+     *  是否是会员
+     */
+    private Integer isVip;
 
     /**
      * 是否删除
