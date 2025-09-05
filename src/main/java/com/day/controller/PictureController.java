@@ -22,11 +22,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import static com.day.constant.RedisConstant.REDIS_PICTURE_AI_LOCK;
 
 /**
  * @Author daylight
@@ -46,6 +50,9 @@ public class PictureController {
 
     @Resource
     private AliYunAiApi aliYunAiApi;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
 
     /**
      * 上传图片（可重新上传）
@@ -247,7 +254,22 @@ public class PictureController {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         User loginUser = userService.getCurrentUser(request);
+        Long id=loginUser.getId();
+        ThrowUtils.throwIf(id == null, ErrorCode.NOT_LOGIN_ERROR);
+        String key = REDIS_PICTURE_AI_LOCK + id;
+        String value=stringRedisTemplate.opsForValue().get(key);
+        if(value!=null&& loginUser.getIsVip()==0){
+            long num= Long.parseLong(value);
+            if(num>=1){
+                throw new BusinessException(ErrorCode.PARAMS_ERROR,"普通用户每天只能扩图两次");
+            }
+        }
         CreateOutPaintingTaskResponse response = pictureService.createPictureOutPaintingTask(createPictureOutPaintingTaskRequest, loginUser);
+        if(value==null){
+            stringRedisTemplate.opsForValue().set(key,"0",1, TimeUnit.DAYS);
+        }else{
+            stringRedisTemplate.opsForValue().set(key,String.valueOf(Long.parseLong(value)+1),1, TimeUnit.DAYS);
+        }
         return ResultUtils.success(response);
     }
 

@@ -144,7 +144,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         //判断是新增图片还是修改图片
         if (id != null) {
             ThrowUtils.throwIf(oldPicture == null, ErrorCode.NOT_FOUND_ERROR, "图片不存在");
-            if (space.getSpaceType().equals(SpaceTypeEnum.PRIVATE.getValue()) && !Objects.equals(loginUser.getUserRole(), ADMIN_ROLE) && !Objects.equals(loginUser.getId(), oldPicture.getUserId())) {
+            if (space!=null&&space.getSpaceType().equals(SpaceTypeEnum.PRIVATE.getValue()) && !Objects.equals(loginUser.getUserRole(), ADMIN_ROLE) && !Objects.equals(loginUser.getId(), oldPicture.getUserId())) {
                 throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
             }
             Long oldSpaceId = oldPicture.getSpaceId();

@@ -31,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 import static com.day.constant.RedisConstant.REDIS_SPACE_LOCK;
 import static com.day.constant.SpaceConstant.*;
@@ -130,7 +131,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
      * @return 创建是否成功
      */
     @Override
-    public boolean createSpace(SpaceAddRequest spaceAddRequest, User user) {
+    public boolean createSpace(SpaceAddRequest spaceAddRequest, User user) throws InterruptedException {
         ThrowUtils.throwIf(spaceAddRequest == null, ErrorCode.PARAMS_ERROR);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
         Space space = new Space();
@@ -145,11 +146,11 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         fillSpaceBySpaceLevel(space);
         validSpace(space, true);
         long userId = user.getId();
-        if (space.getSpaceLevel() != SpaceLevelEnum.COMMON.getValue() && !Objects.equals(user.getUserRole(), ADMIN_ROLE)&&user.getIsVip()==0) {
+        if (space.getSpaceLevel() != SpaceLevelEnum.COMMON.getValue() && !Objects.equals(user.getUserRole(), ADMIN_ROLE) && user.getIsVip() == 0) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限");
         }
         RLock lock = redissonClient.getLock(REDIS_SPACE_LOCK + userId);
-        boolean flag = lock.tryLock();
+        boolean flag = lock.tryLock(10, 30, TimeUnit.SECONDS);
         if (!flag) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
@@ -163,12 +164,12 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
             }
             space.setUserId(userId);
             this.save(space);
-            Long spaceId=this.lambdaQuery()
+            Long spaceId = this.lambdaQuery()
                     .eq(Space::getUserId, userId)
-                    .eq(Space::getSpaceType,space.getSpaceType())
+                    .eq(Space::getSpaceType, space.getSpaceType())
                     .one()
                     .getId();
-            if (space.getSpaceType()==SpaceTypeEnum.TEAM.getValue()) {
+            if (space.getSpaceType() == SpaceTypeEnum.TEAM.getValue()) {
                 SpaceUser spaceUser = new SpaceUser();
                 spaceUser.setSpaceId(spaceId);
                 spaceUser.setUserId(userId);
@@ -179,7 +180,9 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         } catch (Exception e) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "每种类型的空间只能创建一个");
         } finally {
-            lock.unlock();
+            if (lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
         }
     }
 

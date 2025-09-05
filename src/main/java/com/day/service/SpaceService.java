@@ -39,7 +39,7 @@ public interface SpaceService extends IService<Space> {
      * @param user            当前用户
      * @return 创建是否成功
      */
-    boolean createSpace(SpaceAddRequest spaceAddRequest, User user);
+    boolean createSpace(SpaceAddRequest spaceAddRequest, User user) throws InterruptedException;
 
     /**
      * 更新空间

@@ -14,6 +14,8 @@ public interface VipRedemptionCodesService extends IService<VipRedemptionCodes> 
 
     boolean addCode(User user);
 
+    VipRedemptionCodes getCodes(User user);
+
     boolean useCode(String code, User user);
 
     Boolean checkVipStatus(HttpServletRequest request);

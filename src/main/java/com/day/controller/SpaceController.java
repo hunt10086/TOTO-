@@ -64,7 +64,7 @@ public class SpaceController {
      */
     @PostMapping("/create")
     @Operation(summary = "创建空间", description = "用户创建新的空间")
-    public BaseResponse<Boolean> createSpace(@RequestBody SpaceAddRequest spaceAddRequest, HttpServletRequest request) {
+    public BaseResponse<Boolean> createSpace(@RequestBody SpaceAddRequest spaceAddRequest, HttpServletRequest request) throws InterruptedException {
         User user = userService.getCurrentUser(request);
         ThrowUtils.throwIf(user == null, ErrorCode.PARAMS_ERROR);
         boolean space = spaceService.createSpace(spaceAddRequest, user);

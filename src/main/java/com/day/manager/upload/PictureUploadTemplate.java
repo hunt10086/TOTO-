@@ -10,7 +10,6 @@ import com.day.domain.request.file.UploadPictureResult;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
 import com.day.manager.CosManager;
-import com.qcloud.cos.COSClient;
 import com.qcloud.cos.model.PutObjectResult;
 import com.qcloud.cos.model.ciModel.persistence.CIObject;
 import com.qcloud.cos.model.ciModel.persistence.ImageInfo;
@@ -52,9 +51,11 @@ public abstract class PictureUploadTemplate {
             // 处理文件来源（本地或 URL）  
             processFile(inputSource, file);
 
+            // 禁用SSL证书验证
             // 4. 上传图片到对象存储  
             PutObjectResult putObjectResult = cosManager.putPictureObject(uploadPath, file);
-            String originalUrl=cosClientConfig.getHost()+"/"+uploadPath;
+            //String originalUrl=cosClientConfig.getHost()+"/"+uploadPath;
+            String originalUrl=cosClientConfig.getHost()+uploadPath;
             ImageInfo imageInfo = putObjectResult.getCiUploadResult().getOriginalInfo().getImageInfo();
             ProcessResults processResults = putObjectResult.getCiUploadResult().getProcessResults();
             List<CIObject> objectList = processResults.getObjectList();

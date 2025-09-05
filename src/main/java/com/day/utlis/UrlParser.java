@@ -3,7 +3,7 @@ package com.day.utlis;
 import java.util.regex.*;
 public class UrlParser {
     public static String getAfterCom(String url) {
-        Pattern pattern = Pattern.compile(".*\\.com/*(.*)");
+        Pattern pattern = Pattern.compile(".*\\.top/*(.*)");
         Matcher matcher = pattern.matcher(url);
         if (matcher.find()) {
             return matcher.group(1); // 返回捕获组内容

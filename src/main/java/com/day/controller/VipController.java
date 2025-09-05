@@ -1,6 +1,7 @@
 package com.day.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.day.annotion.AuthCheck;
 import com.day.common.BaseResponse;
 import com.day.common.ResultUtils;
 import com.day.domain.User;
@@ -59,6 +60,15 @@ public class VipController {
 
         boolean result = vipRedemptionCodesService.useCode(request.getCode().trim(), user);
         return ResultUtils.success(result);
+    }
+
+    @AuthCheck(mustRole = ADMIN_ROLE)
+    @GetMapping("/get/code")
+    @Operation(summary = "获取VIP兑换码", description = "管理员获取VIP兑换码")
+    public BaseResponse<String> getVipCode(HttpServletRequest request) {
+        User user = userService.getCurrentUser(request);
+        ThrowUtils.throwIf(user == null, ErrorCode.NOT_LOGIN_ERROR);
+        return ResultUtils.success(vipRedemptionCodesService.getCodes(user).getVipCode());
     }
 
     @GetMapping("/info")
