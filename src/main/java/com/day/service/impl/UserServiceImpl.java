@@ -13,6 +13,7 @@ import com.day.exception.ErrorCode;
 import com.day.mapper.UserMapper;
 import com.day.service.UserService;
 import com.day.utlis.MD5Utils;
+import com.day.utlis.RegexUtils;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +44,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
 
     private static final String SALT = "Dying";
 
+
+
     /**
      * 获取当前登录用户信息
      *
@@ -67,13 +70,19 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
      * @return 注册结果（0表示成功）
      */
     @Override
-    public long userRegister(String userAccount, String password, String checkPassword) {
+    public long userRegister(String userAccount, String password, String checkPassword, String email) {
         //账号密码不能为空
         if (StringUtils.isBlank(userAccount) || StringUtils.isBlank(password)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号密码为空");
         }
         if (StringUtils.isBlank(checkPassword)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "第二次输入密码为空");
+        }
+        if(StringUtils.isBlank(email)){
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,"邮箱");
+        }
+        if(!RegexUtils.isEmailInvalid(email)){
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,"邮箱格式错误");
         }
         //账号大于四位
         if (userAccount.length() < 4) {
@@ -226,6 +235,17 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         List<UserVo> userVoList = new ArrayList<>();
         users.stream().map(this::transform).forEach(userVoList::add);
         return userVoList;
+    }
+
+    @Override
+    public boolean checkEmail(String email){
+        if(StringUtils.isBlank(email)){
+            return false;
+        }
+        if(!RegexUtils.isEmailInvalid(email)){
+            return false;
+        }
+        return true;
     }
 
     /**

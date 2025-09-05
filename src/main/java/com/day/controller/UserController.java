@@ -14,16 +14,20 @@ import com.day.domain.vo.UserVo;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
 import com.day.service.UserService;
+import com.day.service.impl.emailServiceImpl;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
+import jakarta.mail.MessagingException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.BeanUtils;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.UnsupportedEncodingException;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
-import static com.day.constant.UserConstant.ADMIN_ROLE;
-import static com.day.constant.UserConstant.USER_LOGIN_STATE;
+import static com.day.constant.UserConstant.*;
 
 /**
  * @Author daylight
@@ -36,6 +40,24 @@ public class UserController {
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private emailServiceImpl emailServiceImpl;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+
+    @Operation(summary = "发送验证码")
+    @GetMapping("/sendCode")
+    public BaseResponse<Long>sendCode(@RequestParam String email) throws MessagingException, UnsupportedEncodingException {
+        boolean flag = userService.checkEmail(email);
+        if(!flag) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,"验证码发送失败");
+        }
+        String code=emailServiceImpl.sendEmailBackCode(email);
+        stringRedisTemplate.opsForValue().set(USER_CHECK_CODE+email,code,5, TimeUnit.MINUTES);
+        return ResultUtils.success(1L);
+    }
 
     @PostMapping("/login")
     @Operation(summary = "用户登录", description = "用户账号密码登录")
@@ -59,8 +81,14 @@ public class UserController {
         if(userRegisterRequest ==null) {
             return ResultUtils.error(ErrorCode.OPERATION_ERROR,"参数不完整");
         }
+        String email=userRegisterRequest.getEmail();
+        String code=userRegisterRequest.getCode();
+        if(!code.equals(stringRedisTemplate.opsForValue().get(USER_CHECK_CODE+email))){
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,"验证码错误");
+        }
         long l = userService.userRegister
-                (userRegisterRequest.getUserAccount(), userRegisterRequest.getUserPassword(), userRegisterRequest.getCheckPassword());
+                (userRegisterRequest.getUserAccount(), userRegisterRequest.getUserPassword(),
+                        userRegisterRequest.getCheckPassword(), userRegisterRequest.getEmail());
         if(l==0) {
             return ResultUtils.success(true);
         }else{

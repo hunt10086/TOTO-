@@ -11,4 +11,6 @@ public interface UserConstant {
     String ADMIN_ROLE = "admin";
 
     String USER_ROLE = "user";
+
+    String USER_CHECK_CODE = "user:checkCode";
 }

@@ -29,9 +29,10 @@ public interface UserService extends IService<User> {
      * @param userAccount   用户账号
      * @param password      密码
      * @param checkPassword 确认密码
+     * @param email         邮箱
      * @return 注册结果（0表示成功）
      */
-    long userRegister(String userAccount, String password, String checkPassword);
+    long userRegister(String userAccount, String password, String checkPassword, String email);
 
     /**
      * 用户登录
@@ -76,6 +77,8 @@ public interface UserService extends IService<User> {
      * @return 用户视图对象列表
      */
     List<UserVo> getUserList(HttpServletRequest request, int count, int pageSize);
+
+    boolean checkEmail(String email);
 
     /**
      * 搜索用户

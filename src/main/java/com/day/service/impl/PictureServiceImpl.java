@@ -421,7 +421,6 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
     /**
      * 获取图片视图对象列表（带Redis缓存）
-     *
      * @param pictureQueryRequest 图片查询请求
      * @param user                当前用户
      * @return 图片视图对象列表
@@ -464,6 +463,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         List<Picture> picList = pictureMapper.selectList(page, queryWrapper);
         picList.stream().map(this::getPictureVO).forEach(picVoList::add);
         int cacheExpireTime = 300 + RandomUtil.randomInt(0, 300);
+        if(pictureQueryRequest.getSpaceId()!=null){
+            return picVoList;
+        }
         stringRedisTemplate.opsForValue().set(redisKey, JSONUtil.toJsonStr(picVoList), cacheExpireTime, TimeUnit.SECONDS);
         return picVoList;
     }

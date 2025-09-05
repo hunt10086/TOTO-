@@ -77,6 +77,11 @@ public class User  implements Serializable {
     private Integer isVip;
 
     /**
+     * 邮箱
+     */
+    private String email;
+
+    /**
      * 是否删除
      */
     @TableLogic

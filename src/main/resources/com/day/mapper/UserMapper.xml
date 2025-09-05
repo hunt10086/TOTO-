@@ -17,6 +17,7 @@
         <result property="updateTime" column="update_time"/>
         <result property="isVip" column="is_vip"/>
         <result property="isDelete" column="is_delete"/>
+        <result property="email" column="email"/>
     </resultMap>
 
     <sql id="Base_Column_List">
