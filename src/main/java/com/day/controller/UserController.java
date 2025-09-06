@@ -13,8 +13,10 @@ import com.day.domain.request.user.UserRegisterRequest;
 import com.day.domain.vo.UserVo;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
+import com.day.exception.ThrowUtils;
 import com.day.service.UserService;
 import com.day.service.impl.emailServiceImpl;
+import com.day.utlis.MD5Utils;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
 import jakarta.mail.MessagingException;
@@ -27,6 +29,7 @@ import java.io.UnsupportedEncodingException;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static com.day.constant.RedisConstant.FORGET_PASSWORD;
 import static com.day.constant.UserConstant.*;
 
 /**
@@ -47,6 +50,9 @@ public class UserController {
     @Resource
     private StringRedisTemplate stringRedisTemplate;
 
+    private static final String SALT = "Dying";
+
+
     @Operation(summary = "发送验证码")
     @GetMapping("/sendCode")
     public BaseResponse<Long>sendCode(@RequestParam String email) throws MessagingException, UnsupportedEncodingException {
@@ -58,6 +64,20 @@ public class UserController {
         stringRedisTemplate.opsForValue().set(USER_CHECK_CODE+email,code,5, TimeUnit.MINUTES);
         return ResultUtils.success(1L);
     }
+
+    @Operation(summary = "发送找回密码验证码")
+    @GetMapping("/sendCode/pa")
+    public BaseResponse<Long>sendCodePa(@RequestParam String email) throws MessagingException, UnsupportedEncodingException {
+        boolean flag = userService.checkEmail(email);
+        if(!flag) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,"验证码发送失败");
+        }
+        String code=emailServiceImpl.sendEmailToBackPassword(email);
+        stringRedisTemplate.opsForValue().set(FORGET_PASSWORD+email,code,5, TimeUnit.MINUTES);
+        return ResultUtils.success(1L);
+    }
+
+
 
     @PostMapping("/login")
     @Operation(summary = "用户登录", description = "用户账号密码登录")
@@ -183,6 +203,44 @@ public class UserController {
         }
         List<UserVo> list = userService.getUserList(request,current,pageSize);
         return ResultUtils.success(list);
+    }
+
+    @PostMapping("/forgetPassword")
+    @Operation(summary = "忘记密码", description = "忘记密码")
+    public BaseResponse<Boolean> forgetPassword(@RequestBody UserRegisterRequest userRegisterRequest) {
+        ThrowUtils.throwIf(userRegisterRequest==null, ErrorCode.PARAMS_ERROR,"参数为空");
+
+        String userAccount = userRegisterRequest.getUserAccount();
+        User user=userService.lambdaQuery().eq(User::getUserAccount, userAccount).one();
+        if(user==null){
+            throw new BusinessException(ErrorCode.OPERATION_ERROR,"用户不存在");
+        }
+        String email=user.getEmail();
+        if(email==null){
+            throw new BusinessException(ErrorCode.OPERATION_ERROR,"操作失败");
+        }
+
+        String code = userRegisterRequest.getCode();
+        if(!code.equals(stringRedisTemplate.opsForValue().get(FORGET_PASSWORD+email))){
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,"验证码错误");
+        }
+
+        String password = userRegisterRequest.getUserPassword();
+        String checkPassword = userRegisterRequest.getCheckPassword();
+
+        if (StringUtils.isBlank(password)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "密码为空");
+        }
+        if (StringUtils.isBlank(checkPassword)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "第二次输入密码为空");
+        }
+        //密码不小于八位
+        if (password.length() < 8) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "密码不小于八位");
+        }
+        String newPassword = MD5Utils.string2MD5(SALT + password + SALT);
+        user.setUserPassword(newPassword);
+        return ResultUtils.success(userService.userUpdate(user));
     }
 
 

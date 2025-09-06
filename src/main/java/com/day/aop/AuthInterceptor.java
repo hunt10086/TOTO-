@@ -5,8 +5,6 @@ import com.day.annotion.AuthCheck;
 import com.day.domain.User;
 import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
-import com.day.mapper.SpaceUserMapper;
-import com.day.service.SpaceUserService;
 import com.day.service.UserService;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,13 +26,6 @@ public class AuthInterceptor {
 
     @Resource
     private UserService userService;
-
-    @Resource
-    private SpaceUserMapper spaceUserMapper;
-
-    @Resource
-    private SpaceUserService spaceUserService;
-
 
     /**
      * 执行拦截

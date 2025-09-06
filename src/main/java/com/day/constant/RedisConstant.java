@@ -12,4 +12,6 @@ public interface RedisConstant {
     String REDIS_SPACE_LOCK = "space:lock:";
 
     String REDIS_PICTURE_AI_LOCK = "picture:ai:lock:";
+
+    String FORGET_PASSWORD = "forget_password:";
 }

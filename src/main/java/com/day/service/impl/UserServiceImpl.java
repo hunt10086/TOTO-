@@ -115,6 +115,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         User user = new User();
         user.setUserAccount(userAccount);
         user.setUserPassword(newpassword);
+        user.setEmail(email);
         user.setCreateTime(new Date());
         user.setUpdateTime(new Date());
         user.setEditTime(new Date());
