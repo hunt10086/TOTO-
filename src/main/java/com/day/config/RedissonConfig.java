@@ -16,8 +16,8 @@ public class RedissonConfig {
     @Bean
     public RedissonClient redissonClient() {
         Config config = new Config();
-        config.useSingleServer().setAddress("redis://localhost:6379")
-                .setPassword("AsDfGHJKL2221135");
+        config.useSingleServer().setAddress("redis://localhost:6379");
+                //.setPassword("AsDfGHJKL2221135");
         return Redisson.create(config);
     }
 }
