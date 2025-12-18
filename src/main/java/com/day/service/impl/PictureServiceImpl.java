@@ -17,11 +17,12 @@ import com.day.Enum.SpaceTypeEnum;
 import com.day.api.aliyun.model.AliYunAiApi;
 import com.day.api.aliyun.model.CreateOutPaintingTaskRequest;
 import com.day.api.aliyun.model.CreateOutPaintingTaskResponse;
+import com.day.constant.CaffeineConstant;
 import com.day.domain.Picture;
 import com.day.domain.Space;
 import com.day.domain.User;
-import com.day.domain.request.picture.*;
 import com.day.domain.request.file.UploadPictureResult;
+import com.day.domain.request.picture.*;
 import com.day.domain.vo.PictureVo;
 import com.day.domain.vo.UserVo;
 import com.day.exception.BusinessException;
@@ -36,6 +37,7 @@ import com.day.service.SpaceService;
 import com.day.service.SpaceUserService;
 import com.day.service.UserService;
 import com.day.utlis.UrlParser;
+import com.github.benmanes.caffeine.cache.Cache;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
@@ -100,6 +102,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
     @Resource
     private AliYunAiApi aliYunAiApi;
+
+    @Resource
+    private Cache<String, String> caffeineCache;
 
     /**
      * 上传或更新图片
@@ -450,9 +455,19 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             pictureQueryRequest.setFlag(false);
         }
         String json = JSONUtil.toJsonStr(pictureQueryRequest);
+        String caffeineKey= CaffeineConstant.PICTURE+CaffeineConstant.LIST+compress(json);
+        // 从本地缓存中查询
+        String cachedValue = caffeineCache.getIfPresent(caffeineKey);
+        if (cachedValue != null) {
+            // 如果缓存命中，返回结果
+            return JSONUtil.toList(caffeineCache.getIfPresent(caffeineKey), PictureVo.class);
+        }
+
         String redisKey = REDIS_PICTURE + REDIS_PICTURE_LIST + compress(json);
         if (stringRedisTemplate.opsForValue().get(redisKey) != null) {
-            return JSONUtil.toList(stringRedisTemplate.opsForValue().get(redisKey), PictureVo.class);
+            String value = stringRedisTemplate.opsForValue().get(redisKey);
+            caffeineCache.put(caffeineKey,value);
+            return JSONUtil.toList(value, PictureVo.class);
         }
         QueryWrapper<Picture> queryWrapper = this.getQueryWrapper(pictureQueryRequest);
         if (!pictureQueryRequest.isFlag()) {
@@ -466,7 +481,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         if(pictureQueryRequest.getSpaceId()!=null){
             return picVoList;
         }
-        stringRedisTemplate.opsForValue().set(redisKey, JSONUtil.toJsonStr(picVoList), cacheExpireTime, TimeUnit.SECONDS);
+        String value=JSONUtil.toJsonStr(picVoList);
+        stringRedisTemplate.opsForValue().set(redisKey, value, cacheExpireTime, TimeUnit.SECONDS);
         return picVoList;
     }
 

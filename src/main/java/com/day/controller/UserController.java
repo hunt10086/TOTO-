@@ -20,7 +20,9 @@ import com.day.utlis.MD5Utils;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
 import jakarta.mail.MessagingException;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -79,9 +81,13 @@ public class UserController {
 
     @PostMapping("/login")
     @Operation(summary = "用户登录", description = "用户账号密码登录")
-    public BaseResponse<UserVo> userLogin(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request) {
+    public BaseResponse<UserVo> userLogin(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request, HttpServletResponse response) {
         String account = userLoginRequest.getUserAccount();
         String password = userLoginRequest.getUserPassword();
+        Cookie cookie=new Cookie("JSESSIONID",request.getSession().getId());
+        cookie.setPath("/");
+        cookie.setMaxAge(7 * 24 * 60 * 60);
+        response.addCookie(cookie);
         if(StringUtils.isEmpty(account)||StringUtils.isEmpty(password)) {
             throw new BusinessException(ErrorCode.NOT_FOUND_ERROR,"请求为空");
         }

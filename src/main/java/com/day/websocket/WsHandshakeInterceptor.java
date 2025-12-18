@@ -41,7 +41,6 @@ public class WsHandshakeInterceptor implements HandshakeInterceptor {
     private SpaceUserService spaceUserService;
 
 
-
     @Override
     public boolean beforeHandshake(@NotNull ServerHttpRequest request, @NotNull ServerHttpResponse response, @NotNull WebSocketHandler wsHandler, @NotNull Map<String, Object> attributes) {
         if (request instanceof ServletServerHttpRequest) {
