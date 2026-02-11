@@ -15,12 +15,11 @@ import com.day.exception.BusinessException;
 import com.day.exception.ErrorCode;
 import com.day.exception.ThrowUtils;
 import com.day.service.UserService;
-import com.day.service.impl.emailServiceImpl;
+import com.day.service.impl.EmailServiceImpl;
 import com.day.utlis.MD5Utils;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
 import jakarta.mail.MessagingException;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.BeanUtils;
@@ -40,14 +39,13 @@ import static com.day.constant.UserConstant.*;
  */
 @RestController
 @RequestMapping("user")
-//@Tag(name = "用户管理", description = "用户相关接口")
 public class UserController {
 
     @Resource
     private UserService userService;
 
     @Resource
-    private emailServiceImpl emailServiceImpl;
+    private EmailServiceImpl emailServiceImpl;
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;
@@ -84,10 +82,6 @@ public class UserController {
     public BaseResponse<UserVo> userLogin(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request, HttpServletResponse response) {
         String account = userLoginRequest.getUserAccount();
         String password = userLoginRequest.getUserPassword();
-        Cookie cookie=new Cookie("JSESSIONID",request.getSession().getId());
-        cookie.setPath("/");
-        cookie.setMaxAge(7 * 24 * 60 * 60);
-        response.addCookie(cookie);
         if(StringUtils.isEmpty(account)||StringUtils.isEmpty(password)) {
             throw new BusinessException(ErrorCode.NOT_FOUND_ERROR,"请求为空");
         }
@@ -138,12 +132,12 @@ public class UserController {
 
     @GetMapping("/logout")
     @Operation(summary = "用户登出", description = "用户退出登录")
-    public BaseResponse<Boolean> logout(HttpServletRequest request) {
+    public BaseResponse<Boolean> logout(HttpServletRequest request,HttpServletResponse response) {
         User loginUser=(User) request.getSession().getAttribute(USER_LOGIN_STATE);
         if(loginUser==null||loginUser.getId()==null){
             throw new BusinessException(ErrorCode.NOT_LOGIN_ERROR,"未登录");
         }
-        Boolean b = userService.userLogout(request);
+        Boolean b = userService.userLogout(request,response);
         if(b) {
             return ResultUtils.success(true);
         }else{

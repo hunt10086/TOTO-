@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.day.domain.request.user.SearchText;
 import com.day.domain.vo.UserVo;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import java.util.List;
 
@@ -58,7 +59,7 @@ public interface UserService extends IService<User> {
      * @param request HTTP请求对象
      * @return 登出是否成功
      */
-    Boolean userLogout(HttpServletRequest request);
+    Boolean userLogout(HttpServletRequest request, HttpServletResponse response);
 
     /**
      * 将用户对象转换为用户视图对象（脱敏）

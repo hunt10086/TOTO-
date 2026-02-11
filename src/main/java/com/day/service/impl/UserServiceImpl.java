@@ -15,7 +15,9 @@ import com.day.service.UserService;
 import com.day.utlis.MD5Utils;
 import com.day.utlis.RegexUtils;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -52,6 +54,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
      * @param request HTTP请求对象
      * @return 当前登录用户信息
      */
+    @Override
     public User getCurrentUser(HttpServletRequest request) {
         User loginUser = (User) request.getSession().getAttribute(USER_LOGIN_STATE);
         if (loginUser == null || loginUser.getId() == null) {
@@ -92,13 +95,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         if (password.length() < 8) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "密码不小于八位");
         }
-        //账号不能重复
-        QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("user_account", userAccount);
-        boolean flag = userMapper.selectCount(queryWrapper) == 0;
-
-        if (!flag) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号不能重复");
+        //账号名，邮箱不能重复
+        User one = this.lambdaQuery().eq(User::getUserAccount, userAccount).one();
+        if (one != null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "账号名被注册");
+        }
+        User two = this.lambdaQuery().eq(User::getEmail, email).one();
+        if (two != null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "该邮箱已注册");
         }
         //不允许出现特殊字符
         String regEx = "\\pP|\\pS|\\s+";
@@ -111,10 +115,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "两次密码不相同");
         }
 
-        String newpassword = MD5Utils.string2MD5(SALT + password + SALT);
+        String newPassword = MD5Utils.string2MD5(SALT + password + SALT);
         User user = new User();
         user.setUserAccount(userAccount);
-        user.setUserPassword(newpassword);
+        user.setUserPassword(newPassword);
         user.setEmail(email);
         user.setCreateTime(new Date());
         user.setUpdateTime(new Date());
@@ -194,12 +198,17 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
      * @return 登出是否成功
      */
     @Override
-    public Boolean userLogout(HttpServletRequest request) {
+    public Boolean userLogout(HttpServletRequest request, HttpServletResponse response) {
         if (request == null) {
             return false;
         }
         // 移除登录态
         request.getSession().invalidate();
+        // 清除 JSESSIONID cookie
+        Cookie cookie = new Cookie("JSESSIONID", null);
+        cookie.setMaxAge(0);  // 设置为0秒过期
+        cookie.setPath("/");   // 设置cookie路径，以确保所有路径下都能清除
+        response.addCookie(cookie);  // 将清除的cookie返回给浏览器
         return true;
     }
 
@@ -227,7 +236,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     @Override
     public List<UserVo> getUserList(HttpServletRequest request, int count, int pageSize) {
         User user = getCurrentUser(request);
-        if (!user.getUserRole().equals("admin")) {
+        if (!"admin".equals(user.getUserRole())) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();

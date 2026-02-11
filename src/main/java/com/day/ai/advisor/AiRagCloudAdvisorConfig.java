@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @Slf4j
-class aiRagCloudAdvisorConfig {
+class AiRagCloudAdvisorConfig {
 
     @Value("${DASHSCOPE_API_KEY}")
     private String dashScopeApiKey;

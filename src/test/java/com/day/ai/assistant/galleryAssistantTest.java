@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class galleryAssistantTest {
 
     @Resource
-    private galleryAssistant galleryAssistant;
+    private GalleryAssistant galleryAssistant;
 
     @Test
     void doChat() {

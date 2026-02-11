@@ -80,3 +80,4 @@ application-local.yml
 
 # yml
 *.yml
+/说明文档.md

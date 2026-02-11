@@ -1,6 +1,6 @@
 package com.day.controller;
 
-import com.day.ai.assistant.galleryAssistant;
+import com.day.ai.assistant.GalleryAssistant;
 import com.day.domain.User;
 import com.day.exception.ErrorCode;
 import com.day.exception.ThrowUtils;
@@ -19,7 +19,7 @@ import reactor.core.publisher.Flux;
 public class GalleryAIController {
 
     @Resource
-    private galleryAssistant galleryAssistant;
+    private GalleryAssistant galleryAssistant;
 
     @Resource
     private com.day.service.UserService userService;

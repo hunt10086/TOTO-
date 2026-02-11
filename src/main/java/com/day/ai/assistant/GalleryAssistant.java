@@ -10,9 +10,9 @@ import reactor.core.publisher.Flux;
 
 @Component
 @Slf4j
-public class galleryAssistant {
+public class GalleryAssistant {
 
-    private ChatClient chatClient;
+    private final ChatClient chatClient;
 
     final String SYSTEM_PROMPT = """
             角色
@@ -28,13 +28,14 @@ public class galleryAssistant {
             - 风格：回答要简洁明了，重点突出，如果步骤复杂可以分点说明。
             - 拒绝话术：当无法回答时，请统一使用类似这样的话术：“非常抱歉，根据我目前掌握的信息，暂时无法准确回答您的问题。建议您直接联系我们的在线人工客服获得进一步协助。”
             - 详细的回答用户的问题
-            上下文信息
+  
+            回复用纯文本格式不要用markdown格式
             """;
 
     @Resource
     private Advisor aiRagCloudAdvisor;
 
-    public galleryAssistant(ChatModel dashScopeModel) {
+    public GalleryAssistant(ChatModel dashScopeModel) {
         this.chatClient = ChatClient.builder(dashScopeModel)
                 .defaultSystem(SYSTEM_PROMPT)
                 .build();
@@ -57,8 +58,7 @@ public class galleryAssistant {
     }
 
     public Flux<String> getInfoWebFlux(String prompt) {
-        Flux<String> content = chatClient.prompt().advisors(aiRagCloudAdvisor).user(prompt).stream().content();
-        return content;
+        return chatClient.prompt().advisors(aiRagCloudAdvisor).user(prompt).stream().content();
     }
 
 

@@ -8,6 +8,7 @@ import org.springframework.session.data.redis.config.annotation.web.http.EnableR
 
 @SpringBootApplication
 @EnableAsync
+@EnableRedisHttpSession(maxInactiveIntervalInSeconds = 864000)
 @MapperScan("com.day.mapper")
 public class SmartGalleryBackendApplication {
 

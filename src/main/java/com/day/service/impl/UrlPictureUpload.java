@@ -1,6 +1,5 @@
 package com.day.service.impl;
 
-import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.http.HttpUtil;
 import com.day.exception.ErrorCode;
@@ -27,7 +26,6 @@ public class UrlPictureUpload extends PictureUploadTemplate {
     protected void validPicture(Object inputSource) {
         String fileUrl = (String) inputSource;
         ThrowUtils.throwIf(StringUtils.isBlank(fileUrl), ErrorCode.PARAMS_ERROR, "文件地址不能为空");
-        // ... 跟之前的校验逻辑保持一致  
     }
 
     /**
@@ -54,8 +52,10 @@ public class UrlPictureUpload extends PictureUploadTemplate {
     @Override
     protected void processFile(Object inputSource, File file) throws Exception {
         String fileUrl = (String) inputSource;
-        // 下载文件到临时目录  
-        HttpUtil.downloadFile(fileUrl, file);
+        // 下载文件到临时目录
+        long fileSize = HttpUtil.downloadFile(fileUrl, file);
+        final long ONE_M = 1024 * 1024L;
+        ThrowUtils.throwIf(fileSize > 10 * ONE_M, ErrorCode.PARAMS_ERROR, "文件大小不能超过 10M");
     }
 
 }
